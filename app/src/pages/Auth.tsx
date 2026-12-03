@@ -37,12 +37,20 @@ const ERR: Record<string, string> = {
   'auth/invalid-email': 'That email address doesn’t look right.',
   'auth/popup-closed-by-user': 'Sign in was cancelled.',
   'auth/too-many-requests': 'Too many tries. Please wait a moment.',
+  'auth/missing-password': 'Please enter your password.',
+  'auth/missing-email': 'Please enter your email.',
+  'auth/network-request-failed': 'No connection. Check your internet and try again.',
+  'auth/unauthorized-domain': 'Google / Apple sign in doesn’t work on this test link. Please use email and password here, or use the app.',
+  'auth/operation-not-allowed': 'This sign-in method isn’t switched on yet. Please use email and password.',
+  'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups and try again.',
+  'auth/user-disabled': 'This account has been paused. Contact support if this is a mistake.',
   'needs-cloud': 'This needs cloud accounts, which will be switched on soon. Use email for now.',
   'native-social-pending': 'Google and Apple sign in on phones arrives in the next build. Please use email for now.',
 }
 const errText = (e: unknown) => {
   const code = (e as { code?: string; message?: string }).code || (e as Error).message
-  return ERR[code] || 'Something went wrong. Please try again.'
+  // Show the short code for anything unexpected so problems can be traced.
+  return ERR[code] || `Something went wrong. Please try again.${code?.startsWith('auth/') ? ` (${code.slice(5)})` : ''}`
 }
 
 export function AuthPage() {
