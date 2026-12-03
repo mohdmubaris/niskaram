@@ -27,6 +27,8 @@ export function Progress() {
     <div className="page stack">
       <div className="page-head"><div><h1>{t('track')}</h1><div className="sub">{t('last30')}</div></div><div className="chip">🔥 {user.streak || 0} {t('streak')}</div></div>
 
+      <Tasbih />
+
       <div className="row">
         <div className="stat"><b>{hist ? logged : '…'}</b><span>{t('prayed')}</span></div>
         <div className="stat"><b>{hist ? jamaah : '…'}</b><span>{t('jamaah')}</span></div>
@@ -58,7 +60,6 @@ export function Progress() {
         </div>
       </div>
 
-      <Tasbih />
     </div>
   )
 }
