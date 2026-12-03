@@ -59,6 +59,26 @@ function Countdown({ ms }: { ms: number }) {
   )
 }
 
+/** Share of the wait between the last prayer and the next one that has passed. */
+function sincePrev(times: DayTimes, next: Date, now: Date) {
+  const past = PRAYERS.map((p) => times.times[p].getTime()).filter((x) => x <= now.getTime())
+  const prev = past.length ? past[past.length - 1] : times.times.isha.getTime() - 86400000
+  return Math.min(1, Math.max(0, (now.getTime() - prev) / Math.max(1, next.getTime() - prev)))
+}
+
+/** Hours, minutes and seconds as three small glass tiles. */
+function Countdown({ ms }: { ms: number }) {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  const parts: [number, string][] = [[Math.floor(s / 3600), 'h'], [Math.floor(s / 60) % 60, 'm'], [s % 60, 's']]
+  return (
+    <div className="hx-count" aria-live="off" aria-label={`${parts[0][0]}h ${parts[1][0]}m`}>
+      {parts.map(([v, u], i) => (
+        <div key={u} className="hx-tile" style={{ ['--i' as string]: i }}><b key={v}>{String(v).padStart(2, '0')}</b><small>{u}</small></div>
+      ))}
+    </div>
+  )
+}
+
 function WeatherChip({ w }: { w: Weather | null }) {
   if (!w) return null
   return <span className="chip glass" title={w.label}>{w.icon} {w.temp}°</span>

@@ -19,12 +19,12 @@
   --green-200: #c3eed6;
   --green-100: #e6f7ee;
   /* Accent colour (chosen by the user in More > Appearance). Default: sky. */
-  --accent: #8fd0ff;
-  --accent-200: #cfe9ff;
-  --accent-100: #eef7ff;
-  --accent-strong: #3b9be0;
-  --accent-ink: #0b4f80;
-  --accent-rgb: 59, 155, 224;
+  --accent: #fbe38a;
+  --accent-200: #fdf0c2;
+  --accent-100: #fffaea;
+  --accent-strong: #e2b93b;
+  --accent-ink: #6b5208;
+  --accent-rgb: 226, 185, 59;
 
   --bg: #f3f8f5;
   --bg-blob-1: rgba(134, 220, 176, 0.35);
@@ -491,6 +491,8 @@ input.switch:checked::after { transform: translateX(20px); }
 .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
 .swatch { width: 38px; height: 38px; border-radius: 50%; position: relative; transition: transform 0.2s; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.5); }
 .swatch.on { transform: scale(1.12); box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px currentColor; }
+.swatch.white { box-shadow: inset 0 0 0 1.5px #cfd9d4; }
+.swatch.white.on { box-shadow: inset 0 0 0 1.5px #cfd9d4, 0 0 0 3px var(--surface), 0 0 0 5px #b9c7bf; }
 .swatch:active { transform: scale(0.92); }
 /* White and pale swatches need an edge to be visible on light cards. */
 .swatch { border: 1px solid var(--border); }
