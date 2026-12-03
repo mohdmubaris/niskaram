@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { usePresence } from '../lib/presence'
 import { registerPush, watchPushActions } from '../lib/push'
 import { createPortal } from 'react-dom'
 import { toast } from '../components/ui'
@@ -31,6 +32,7 @@ export function currentPrayer(place: Parameters<typeof getTimes>[0], prefs: Para
 export function PushBridge() {
   const { user, place, prefs } = useApp()
   const nav = useNavigate()
+  usePresence()
   useEffect(() => {
     if (!user) return
     registerPush(user)

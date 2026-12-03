@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom'
 import { Loader, Skeleton, toast } from '../components/ui'
 import { DUA_CATEGORIES } from '../data/duas'
 import { useApp } from '../lib/app'
+import { AdminAnalytics } from './AdminAnalytics'
 import { store } from '../lib/store'
 import type { Ayah, Dua, Profile, Role } from '../lib/types'
 
 /** Owner-only dashboard. Access is enforced by Firestore rules (admins/{uid}), not just this screen. */
 export function Admin() {
   const { user, isAdmin, content } = useApp()
-  const [tab, setTab] = useState<'overview' | 'users' | 'content'>('overview')
+  const [tab, setTab] = useState<'overview' | 'analytics' | 'users' | 'content'>('analytics')
   const [users, setUsers] = useState<Profile[] | null>(null)
   const [stats, setStats] = useState<{ users: number; families: number } | null>(null)
   const [q, setQ] = useState('')
@@ -40,8 +41,10 @@ export function Admin() {
     <div className="page stack">
       <div className="page-head"><div><h1>Admin</h1><div className="sub">Manage users and content</div></div><Link to="/more" className="btn ghost small" style={{ textDecoration: 'none' }}>Close</Link></div>
       <div className="seg">
-        {(['overview', 'users', 'content'] as const).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{x[0].toUpperCase() + x.slice(1)}</button>)}
+        {(['analytics', 'overview', 'users', 'content'] as const).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{x[0].toUpperCase() + x.slice(1)}</button>)}
       </div>
+
+      {tab === 'analytics' && <AdminAnalytics users={users} />}
 
       {tab === 'overview' && (
         <>

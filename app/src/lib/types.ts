@@ -112,3 +112,19 @@ export interface AppContent {
   extraDuas?: Dua[]
   extraAyahs?: Ayah[]
 }
+
+/** Anonymous-ish usage record per user, readable only by the admin. */
+export interface Presence {
+  uid: string
+  lastSeen: number
+  firstSeen?: number
+  platform: string // android | ios | web | desktop
+  os: string // Android, iOS, Windows, macOS, Linux, Other
+  kind: string // App, Website, Desktop app
+  country?: string
+  countryCode?: string
+  city?: string
+  lang?: string
+  version?: string
+  months?: string[] // 'YYYY-MM' the user was active
+}

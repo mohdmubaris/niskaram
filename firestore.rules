@@ -81,6 +81,12 @@ service cloud.firestore {
       }
     }
 
+    // Usage heartbeat (country, device, last seen) for the owner's analytics. Private to admins.
+    match /presence/{uid} {
+      allow read: if isAdmin();
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+
     match /content/{doc} {
       allow read: if true;
       allow write: if isAdmin();

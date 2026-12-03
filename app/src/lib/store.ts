@@ -15,7 +15,7 @@ import {
 import { auth, cloudEnabled, fdb } from './firebase'
 import { dayKey, PRAYERS, type Prayer } from './prayer'
 import { uid as newId } from './uid'
-import type { Activity, AppContent, Controls, DayLog, Family, Nudge, NudgeReply, Profile, Role, Status, UnlockRequest } from './types'
+import type { Presence, Activity, AppContent, Controls, DayLog, Family, Nudge, NudgeReply, Profile, Role, Status, UnlockRequest } from './types'
 
 type Unsub = () => void
 const AVATARS = ['🌙', '🌿', '⭐', '🌸', '🕌', '🌼', '🍃', '☀️']
@@ -409,10 +409,30 @@ export const store = {
 
   async listUsers(): Promise<Profile[]> {
     if (cloudEnabled && fdb) {
-      const s = await getDocs(query(collection(fdb, 'users'), orderBy('createdAt', 'desc'), limit(500)))
+      const s = await getDocs(query(collection(fdb, 'users'), orderBy('createdAt', 'desc'), limit(5000)))
       return s.docs.map((d) => d.data() as Profile)
     }
     return Object.values(L.get<Record<string, Profile>>('users', {}))
+  },
+
+  /** Heartbeat for admin analytics (country, device, last seen). Private to the admin by rules. */
+  async touchPresence(p: Omit<Presence, 'months' | 'firstSeen'>) {
+    const month = new Date().toISOString().slice(0, 7)
+    if (cloudEnabled && fdb) {
+      await setDoc(doc(fdb, 'presence', p.uid), { ...p, months: arrayUnion(month) }, { merge: true })
+      return
+    }
+    const all = L.get<Record<string, Presence>>('presence', {})
+    const cur = all[p.uid]
+    all[p.uid] = { ...cur, ...p, firstSeen: cur?.firstSeen || p.lastSeen, months: [...new Set([...(cur?.months || []), month])] }
+    L.set('presence', all)
+  },
+
+  watchPresence(cb: (p: Presence[]) => void): Unsub {
+    if (cloudEnabled && fdb) {
+      return onSnapshot(query(collection(fdb, 'presence'), limit(5000)), (s) => cb(s.docs.map((d) => d.data() as Presence)), () => cb([]))
+    }
+    return watchLocal(() => cb(Object.values(L.get<Record<string, Presence>>('presence', {}))))
   },
 
   async stats() {
