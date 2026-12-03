@@ -25,6 +25,24 @@ export interface Profile {
   /** share today's salah with the family (default true) */
   share?: boolean
   device?: 'android' | 'ios' | 'web'
+  /* ---- rewards ---- */
+  /** all-time points */
+  points?: number
+  /** points this week (resets each Monday; see weekKey) */
+  weekPoints?: number
+  /** 'YYYY-MM-DD' of the Monday weekPoints belongs to */
+  weekKey?: string
+  /** earned badge ids (kept forever) */
+  badges?: string[]
+  /** reminders sent to family (for the Cheerleader badges) */
+  nudgesSent?: number
+  /** all-time counters (prayers, onTime, jamaah, perfectDays, fasts, per-prayer…) */
+  stats?: Record<string, number>
+  bestStreak?: number
+  /** all-time tasbih count, synced from the Tasbih */
+  tasbihTotal?: number
+  /** relation in the family (father, mother, son…) */
+  relation?: string
 }
 
 export interface Family {
@@ -33,6 +51,8 @@ export interface Family {
   code: string
   ownerUid: string
   members: string[]
+  /** relation of each member (father, mother, son…), set by the family's creator */
+  roles?: Record<string, string>
 }
 
 export interface Nudge {
@@ -42,6 +62,9 @@ export interface Nudge {
   to: string
   text: string
   at: number
+  /** optional voice note (small data: URL, max ~20 s) and its length in seconds */
+  audio?: string
+  audioSec?: number
   reply?: NudgeReply
   repliedAt?: number
 }
@@ -66,6 +89,8 @@ export interface Controls {
   setupDone?: boolean
   device?: 'android' | 'ios' | 'web'
   apps?: AppInfo[]
+  /** set by a parent: this member is a child (their phone then switches its own role to child) */
+  markedChild?: boolean
   /** set by parents */
   blocked?: string[]
   prayerLock?: boolean

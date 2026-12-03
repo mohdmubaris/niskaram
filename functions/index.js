@@ -48,7 +48,9 @@ async function family(fid) {
 // A family member sent a kind reminder → the person reminded gets it with answer buttons.
 exports.onNudge = onDocumentCreated('families/{fid}/nudges/{id}', async (e) => {
   const n = e.data.data()
-  await push([n.to], { kind: 'nudge', fid: e.params.fid, id: e.params.id, title: `💌 ${n.fromName}`, body: n.text })
+  // Voice notes stay in Firestore (too big for a push); the notification just says one is waiting.
+  const body = n.text ? (n.audio ? `${n.text} · 🎤 voice note` : n.text) : '🎤 Sent you a voice note. Tap to listen.'
+  await push([n.to], { kind: 'nudge', fid: e.params.fid, id: e.params.id, title: `💌 ${n.fromName}`, body })
 })
 
 // They answered → the sender hears back.

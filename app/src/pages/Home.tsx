@@ -1,23 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { createPortal } from 'react-dom'
 import { Confetti, HomeSkeleton, Icon, PRAYER_EMOJI, Ring, toast } from '../components/ui'
 import { ayahForToday } from '../data/duas'
 import { useApp } from '../lib/app'
 import { useLang, useT } from '../lib/i18n'
 import { cancelPrayerCheck, pushWidgetData, scheduleNotifications } from '../lib/native'
-import { dayKey, fmtClock, fmtCountdown, fmtTime, getTimes, hijriDate, nextPrayer, PRAYERS, type DayTimes, type Prayer } from '../lib/prayer'
+import { dayKey, fmtCountdown, fmtTime, getTimes, hijriDate, nextPrayer, PRAYERS, type DayTimes, type Prayer } from '../lib/prayer'
+import { play } from '../lib/sfx'
+import { haptic } from '../lib/haptics'
 import { countDone, store } from '../lib/store'
 import type { DayLog, Status } from '../lib/types'
 import { getWeather, type Weather } from '../lib/weather'
 import { LocationPicker } from './Onboarding'
+import { PrayerLogCard } from '../components/PrayerLogCard'
 
-const STATUSES: { s: Status; icon: string }[] = [
-  { s: 'jamaah', icon: '🕌' },
-  { s: 'prayed', icon: '✅' },
-  { s: 'late', icon: '⏰' },
-  { s: 'missed', icon: '💭' },
-]
 
 export function useNow(ms = 1000) {
   const [now, setNow] = useState(() => new Date())
@@ -25,32 +21,41 @@ export function useNow(ms = 1000) {
   return now
 }
 
-/** Sun path from Fajr to Isha with the five prayers as stops and "now" as a glowing dot. */
-function DayArc({ times, now }: { times: DayTimes; now: Date }) {
-  const start = times.times.fajr.getTime(), end = times.times.isha.getTime()
-  const pos = (t: number) => Math.min(1, Math.max(0, (t - start) / (end - start)))
-  const pt = (f: number) => {
-    const a = Math.PI * (1 - f)
-    return { x: 150 + 130 * Math.cos(a), y: 120 - 95 * Math.sin(a) }
-  }
-  const nowF = pos(now.getTime())
-  const n = pt(nowF)
+/** Compact day track: the five prayers as stops along a line, today's log on each, and "now". */
+function DayTrack({ times, now, log, next }: { times: DayTimes; now: Date; log: DayLog; next: Prayer | null }) {
+  const t = useT()
+  // Stops are evenly spaced (so labels never collide); "now" moves proportionally between them.
+  const at = PRAYERS.map((p) => times.times[p].getTime())
+  const ms = now.getTime()
+  const seg = at.findIndex((a, i) => i < at.length - 1 && ms >= a && ms < at[i + 1])
+  const nowF = ms < at[0] ? 0 : ms >= at[at.length - 1] ? 1 : (seg + (ms - at[seg]) / (at[seg + 1] - at[seg])) / (at.length - 1)
   return (
-    <svg viewBox="0 0 300 132" className="day-arc" aria-hidden>
-      <defs>
-        <linearGradient id="arcg" x1="0" x2="1">
-          <stop offset="0" stopColor="rgba(255,255,255,.25)" />
-          <stop offset={nowF} stopColor="var(--accent)" />
-          <stop offset={Math.min(1, nowF + 0.001)} stopColor="rgba(255,255,255,.18)" />
-        </linearGradient>
-      </defs>
-      <path d="M20 120 A130 95 0 0 1 280 120" fill="none" stroke="url(#arcg)" strokeWidth="3" strokeDasharray="2 6" strokeLinecap="round" />
-      {PRAYERS.map((p) => {
-        const c = pt(pos(times.times[p].getTime()))
-        return <circle key={p} cx={c.x} cy={c.y} r="4" fill={times.times[p] <= now ? 'var(--accent)' : 'rgba(255,255,255,.45)'} />
+    <div className="day-track" aria-hidden>
+      <div className="dt-line"><i style={{ width: `${nowF * 100}%` }} /></div>
+      {nowF > 0 && nowF < 1 && <span className="dt-now" style={{ left: `${nowF * 100}%` }} />}
+      {PRAYERS.map((p, i) => {
+        const st = log[p]
+        const f = i / (PRAYERS.length - 1)
+        return (
+          <div key={p} className={`dt-stop ${st || ''} ${p === next ? 'next' : ''} ${times.times[p] <= now ? 'past' : ''}`} style={{ left: `${f * 100}%` }}>
+            <span className="dt-dot">{st && st !== 'missed' ? '✓' : ''}</span>
+            <small>{t(p)}</small>
+          </div>
+        )
       })}
-      <circle cx={n.x} cy={n.y} r="9" fill="var(--accent)" className="sun-dot" />
-    </svg>
+    </div>
+  )
+}
+
+/** "2h 45m 09s" with small units. */
+function Countdown({ ms }: { ms: number }) {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60
+  const parts: [string, string][] = h > 0 ? [[String(h), 'h'], [String(m).padStart(2, '0'), 'm'], [String(sec).padStart(2, '0'), 's']] : [[String(m), 'm'], [String(sec).padStart(2, '0'), 's']]
+  return (
+    <div className="cd" aria-live="off">
+      {parts.map(([v, u]) => <span key={u} className="cd-part"><b>{v}</b><small>{u}</small></span>)}
+    </div>
   )
 }
 
@@ -80,7 +85,7 @@ export function Home() {
   const done = countDone(log || undefined)
 
   useEffect(() => {
-    if (prevDone.current !== null && done === 5 && prevDone.current < 5) setParty(Date.now())
+    if (prevDone.current !== null && done === 5 && prevDone.current < 5) { setParty(Date.now()); haptic.success(); setTimeout(() => play('allDone'), 700) }
     prevDone.current = log ? done : prevDone.current
   }, [done, log])
 
@@ -107,7 +112,7 @@ export function Home() {
 
   const set = async (p: Prayer, s: Status | null) => {
     setPick(null)
-    navigator.vibrate?.(15)
+    if (s === 'missed') haptic.soft(); else if (s) haptic.mark()
     if (s) cancelPrayerCheck(p)
     await store.setStatus(user.uid, key, p, s, user)
   }
@@ -118,6 +123,10 @@ export function Home() {
   }
   const left = np.at.getTime() - now.getTime()
   const nextIsToday = np.at.toDateString() === now.toDateString()
+  // How far we are from the previous prayer to the next one (fills the thin bar).
+  const passed = PRAYERS.map((p) => times.times[p].getTime()).filter((ms) => ms <= now.getTime())
+  const prevAt = passed.length ? Math.max(...passed) : times.times.isha.getTime() - 86400000
+  const sinceLast = Math.min(1, Math.max(0, (now.getTime() - prevAt) / Math.max(1, np.at.getTime() - prevAt)))
 
   return (
     <div className="page stack">
@@ -134,20 +143,20 @@ export function Home() {
       )}
 
       <div className="hero hero-next">
-        <div className="row between" style={{ alignItems: 'flex-start' }}>
-          <div className="row" style={{ gap: 6, opacity: 0.92, fontSize: 13, flexWrap: 'wrap' }}>
-            <Icon.pin /> {place.city || `${place.lat.toFixed(2)}, ${place.lng.toFixed(2)}`}
-            <WeatherChip w={weather} />
+        <div className="hn-top">
+          <span className="hn-label"><span className="live-dot" /> {t('nextPrayer')}</span>
+          <span className="hn-place"><Icon.pin /> {place.city || `${place.lat.toFixed(2)}, ${place.lng.toFixed(2)}`}<WeatherChip w={weather} /></span>
+        </div>
+        <div className="hn-main">
+          <div className="hn-left">
+            <div className="hn-name"><span className="hn-emoji">{PRAYER_EMOJI[np.next]}</span>{t(np.next)}</div>
+            <div className="hn-at">{fmtTime(np.at, lang)}{nextIsToday ? '' : ` · ${t('tomorrow')}`}</div>
+            <Countdown ms={left} />
           </div>
           <Ring value={done} max={5} label={t('ofFive')} />
         </div>
-        <DayArc times={times} now={now} />
-        <div className="next-block">
-          <div className="chip glass"><span className="live-dot" /> {t('nextPrayer')}</div>
-          <div className="next-name">{t(np.next)}</div>
-          <div className="countdown" aria-live="polite">{fmtClock(left)}</div>
-          <div style={{ opacity: 0.9 }}>{fmtTime(np.at, lang)}{nextIsToday ? '' : ' · tomorrow'}</div>
-        </div>
+        <div className="hn-progress" title="Time until the next prayer"><i style={{ width: `${Math.round(sinceLast * 100)}%` }} /></div>
+        <DayTrack times={times} now={now} log={log} next={nextIsToday ? np.next : null} />
       </div>
 
       {done === 5 ? <div className="card soft center pop-in" style={{ fontWeight: 700 }}>{t('allDone')}</div> : <p className="faint center">{t('tapToLog')}</p>}
@@ -164,7 +173,7 @@ export function Home() {
                 <div className="p-name">{t(p)}</div>
                 <div className="p-time">{fmtTime(times.times[p], lang)}{st ? ` · ${t(st)}` : ''}</div>
               </div>
-              {isNext && <span className="count-pill">{t('in')} {fmtCountdown(left)}</span>}
+              {isNext && !st && <span className="count-pill">{t('in')} {fmtCountdown(left)}</span>}
               <div className={`status-dot ${st || ''}`}>{st === 'missed' ? <Icon.x /> : st === 'late' ? <Icon.clock /> : st ? <Icon.check /> : null}</div>
             </button>
           )
@@ -193,24 +202,11 @@ export function Home() {
 
       {user.familyId && <Link to="/family" className="card soft tight row" style={{ textDecoration: 'none', color: 'inherit' }}><span style={{ fontSize: 22 }}>👨‍👩‍👧</span><b className="grow">{t('familyNow')}</b><span className="flip">›</span></Link>}
 
-      {pick && createPortal(
-        <>
-          <div className="backdrop" onClick={() => setPick(null)} />
-          <div className="check-pop log-pop" role="dialog" aria-modal>
-            <div className="cp-icon">{PRAYER_EMOJI[pick]}</div>
-            <h2>{t(pick)}</h2>
-            <p className="faint">{fmtTime(times.times[pick], lang)}</p>
-            <div className="log-grid">
-              {STATUSES.map(({ s, icon }, i) => (
-                <button key={s} className={`log-opt ${s} ${log[pick] === s ? 'sel' : ''}`} style={{ ['--i' as string]: i }} onClick={() => set(pick, s)}>
-                  <span className="lo-icon">{icon}</span>{t(s)}
-                </button>
-              ))}
-            </div>
-            {log[pick] && <button className="btn ghost small" style={{ marginTop: 12 }} onClick={() => set(pick, null)}>↺ {t('clear')}</button>}
-          </div>
-        </>,
-        document.body,
+      {pick && (
+        <PrayerLogCard
+          prayer={pick} time={fmtTime(times.times[pick], lang)} current={log[pick]}
+          onPick={(s) => set(pick, s)} onClear={() => set(pick, null)} onClose={() => setPick(null)}
+        />
       )}
       <Confetti run={party} />
     </div>

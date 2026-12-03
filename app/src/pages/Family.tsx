@@ -6,10 +6,12 @@ import { Native, platform, type LockRules } from '../lib/native'
 import { dayKey, fmtCountdown, fmtTime, getTimes, nextPrayer, PRAYERS, type Prayer } from '../lib/prayer'
 import { countDone, store } from '../lib/store'
 import { replyText } from './NudgeInbox'
+import { FamilyChallenge } from '../components/Rewards'
+import { RELATIONS, relationById, relationLabel, roleForRelation, roleOrder, type Relation } from '../lib/relations'
+import { NudgeComposer, VoiceNote } from '../components/NudgeComposer'
 import type { Activity, Controls, DayLog, Family as Fam, Nudge, Profile, Role, UnlockRequest } from '../lib/types'
 import { useNow } from './Home'
 
-const NUDGES = ['Time for salah 🤲', 'Let’s pray together 🕌', 'Don’t miss Asr 🌤️', 'Proud of you, MashaAllah ⭐']
 
 function ago(ms: number) {
   const m = Math.round((Date.now() - ms) / 60000)
@@ -22,7 +24,7 @@ function ago(ms: number) {
 /* ------------------------------------------------------------------ */
 /* Live member card                                                    */
 /* ------------------------------------------------------------------ */
-function MemberCard({ m, me, fam, ctl, onNudge, onControls }: { m: Profile; me: Profile; fam: Fam; ctl?: Controls; onNudge: () => void; onControls: () => void }) {
+function MemberCard({ m, me, fam, ctl, onNudge, onControls, onRole }: { m: Profile; me: Profile; fam: Fam; ctl?: Controls; onNudge: () => void; onControls: () => void; onRole: () => void }) {
   const t = useT()
   const { lang } = useLang()
   const { place, prefs } = useApp()
@@ -32,7 +34,10 @@ function MemberCard({ m, me, fam, ctl, onNudge, onControls }: { m: Profile; me: 
   // Children always share with parents; everyone else can choose.
   const hidden = !isMe && m.share === false && m.role !== 'child'
   useEffect(() => (hidden ? undefined : store.watchDay(m.uid, dayKey(), setLog)), [m.uid, hidden])
-  const canControl = !isMe && m.role === 'child' && me.role !== 'child'
+  // Parents (and the family's creator) manage children's phones.
+  const canControl = !isMe && m.role === 'child' && (me.role === 'parent' || me.uid === fam.ownerUid)
+  const isOwner = me.uid === fam.ownerUid
+  const relation = fam.roles?.[m.uid] || m.relation
   const current = place ? nextPrayer(place, prefs, now).current : null
   const curTime = place && current ? getTimes(place, prefs, now).times[current] : null
   const curDue = !!curTime && curTime <= now
@@ -49,7 +54,12 @@ function MemberCard({ m, me, fam, ctl, onNudge, onControls }: { m: Profile; me: 
             {m.uid === fam.ownerUid && <span className="chip" style={{ padding: '2px 8px' }}>★</span>}
             {locked && <span className="chip" style={{ padding: '2px 8px' }}>🔒</span>}
           </div>
-          <div className="faint">{t(m.role === 'child' ? 'roleChild' : m.role === 'parent' ? 'roleParent' : 'roleAdult')} · 🔥 {m.streak || 0}{hidden ? '' : ` · ${countDone(log)}/5`}</div>
+          <div className="faint">
+            {isOwner
+              ? <button className="rel-chip editable" onClick={onRole} aria-label={`Change ${m.name}'s role`}>{relationLabel(relation, m.role)} ✎</button>
+              : <span className="rel-chip">{relationLabel(relation, m.role)}</span>}
+            {' '}· 🔥 {m.streak || 0}{hidden ? '' : ` · ${countDone(log)}/5`}
+          </div>
         </div>
         {!isMe && <button className="icon-btn" onClick={onNudge} aria-label={t('nudge')}><Icon.bell /></button>}
       </div>
@@ -76,6 +86,22 @@ function MemberCard({ m, me, fam, ctl, onNudge, onControls }: { m: Profile; me: 
           <Icon.lock /> {t('controls')}{ctl?.setupDone ? '' : ' · setup needed'}
         </button>
       )}
+      {isOwner && fam.roles?.[m.uid] && roleForRelation(fam.roles[m.uid]) !== m.role && (
+        <p className="faint" style={{ marginTop: 8, fontSize: 12 }}>⏳ Updates to {relationById(fam.roles[m.uid])?.label} when {m.name.split(' ')[0]} opens the app</p>
+      )}
+    </div>
+  )
+}
+
+/** Chips for Father, Mother, Son, Daughter… */
+function RelationPicker({ value, onChange, exclude = [] }: { value?: Relation; onChange: (r: Relation) => void; exclude?: Relation[] }) {
+  return (
+    <div className="rel-grid">
+      {RELATIONS.filter((r) => !exclude.includes(r.id)).map((r) => (
+        <button key={r.id} type="button" className={`rel-opt ${value === r.id ? 'on' : ''} role-${r.role}`} onClick={() => onChange(r.id)}>
+          <span>{r.icon}</span>{r.label}
+        </button>
+      ))}
     </div>
   )
 }
@@ -95,7 +121,8 @@ export function FamilyPage() {
   const [mode, setMode] = useState<'create' | 'join'>('create')
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
-  const [role, setRole] = useState<Role>('adult')
+  const [relation, setRelation] = useState<Relation>('father')
+  const [roleFor, setRoleFor] = useState<Profile | null>(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [nudgeTo, setNudgeTo] = useState<Profile | null>(null)
@@ -123,8 +150,8 @@ export function FamilyPage() {
     const go = async () => {
       setErr(''); setBusy(true)
       try {
-        if (mode === 'create') await store.createFamily(user, name.trim() || `${user.name.split(' ')[0]}'s family`)
-        else await store.joinFamily(user, code, role)
+        if (mode === 'create') await store.createFamily(user, name.trim() || `${user.name.split(' ')[0]}'s family`, relation)
+        else await store.joinFamily(user, code, relation)
       } catch { setErr('We couldn’t find a family with that code. Check it and try again.') } finally { setBusy(false) }
     }
     return (
@@ -142,13 +169,14 @@ export function FamilyPage() {
         {mode === 'create' ? (
           <label className="field"><span>{t('familyName')}</span><input className="input" value={name} placeholder={`${user.name.split(' ')[0]}'s family`} onChange={(e) => setName(e.target.value)} /></label>
         ) : (
-          <>
-            <label className="field"><span>{t('inviteCode')}</span><input className="input code" style={{ fontSize: 22, textTransform: 'uppercase' }} maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} /></label>
-            <div className="field"><span>{t('iAm')}</span>
-              <div className="seg">{(['adult', 'parent', 'child'] as Role[]).map((r) => <button key={r} className={role === r ? 'on' : ''} onClick={() => setRole(r)}>{t(r === 'adult' ? 'roleAdult' : r === 'parent' ? 'roleParent' : 'roleChild')}</button>)}</div>
-            </div>
-          </>
+          <label className="field"><span>{t('inviteCode')}</span><input className="input code" style={{ fontSize: 22, textTransform: 'uppercase' }} maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} /></label>
         )}
+        <div className="field"><span>{mode === 'create' ? 'You are the' : 'In this family, I am the'}</span>
+          <RelationPicker value={relation} onChange={setRelation} exclude={mode === 'create' ? ['son', 'daughter', 'grandson', 'granddaughter'] : []} />
+          <p className="faint" style={{ fontSize: 12, marginTop: 6 }}>
+            {mode === 'create' ? 'As the creator you decide everyone’s role later. Parents manage the children’s phones.' : 'The family’s creator can correct this later.'}
+          </p>
+        </div>
         {err && <p className="error">{err}</p>}
         <button className="btn" disabled={busy || (mode === 'join' && code.trim().length < 6)} onClick={go}>{mode === 'create' ? t('createFamily') : t('joinFamily')}</button>
         {!store.cloud && <p className="faint center">{t('demoNote')} Two sample members are added so you can see how it looks.</p>}
@@ -183,7 +211,7 @@ export function FamilyPage() {
         </div>
       )}
 
-      {!isChild && pending.length > 0 && (
+      {(user.role === 'parent' || user.uid === fam.ownerUid) && pending.length > 0 && (
         <div className="card attention">
           <h3>🙋 {t('requests')}</h3>
           {pending.map((r) => (
@@ -197,9 +225,21 @@ export function FamilyPage() {
       )}
 
       <div className="row between"><h2>{t('familyNow')}</h2><span className="chip green"><span className="live-dot" /> {t('live')}</span></div>
-      {members.map((m) => (
-        <MemberCard key={m.uid} m={m} me={user} fam={fam} ctl={controls[m.uid]} onNudge={() => setNudgeTo(m)} onControls={() => setCtlFor(m)} />
-      ))}
+      {(['parent', 'child', 'adult'] as Role[]).map((r) => {
+        const group = members.filter((m) => (m.role || 'adult') === r).sort((a, b) => roleOrder(a.role) - roleOrder(b.role) || a.name.localeCompare(b.name))
+        if (!group.length) return null
+        return (
+          <div key={r} className="stack" style={{ gap: 10 }}>
+            <p className="member-group">{r === 'parent' ? '👨‍👩 Parents' : r === 'child' ? '🧒 Children' : '🤝 Family'}</p>
+            {group.map((m) => (
+              <MemberCard key={m.uid} m={m} me={user} fam={fam} ctl={controls[m.uid]} onNudge={() => setNudgeTo(m)} onControls={() => setCtlFor(m)} onRole={() => setRoleFor(m)} />
+            ))}
+          </div>
+        )
+      })}
+      {user.uid === fam.ownerUid && <p className="faint center" style={{ fontSize: 12 }}>Tap a role (✎) to set who is the father, mother, son, daughter…</p>}
+
+      <FamilyChallenge members={members} me={user} />
 
       {activity.length > 0 && (
         <div className="card">
@@ -222,7 +262,8 @@ export function FamilyPage() {
               <span style={{ fontSize: 20 }}>{n.from === user.uid ? '📤' : '💌'}</span>
               <div className="grow">
                 <b>{n.from === user.uid ? `To ${nameOf(n.to)}` : n.fromName}</b>
-                <p className="muted" style={{ fontSize: 14 }}>{n.text}</p>
+                {n.text && <p className="muted" style={{ fontSize: 14 }}>{n.text}</p>}
+                {n.audio && <VoiceNote src={n.audio} sec={n.audioSec} />}
                 {n.reply ? <p className="now-line ok" style={{ marginTop: 4 }}>{replyText(n.reply)?.icon} {replyText(n.reply)?.label}</p>
                   : n.from === user.uid ? <p className="faint">Waiting for an answer…</p> : null}
               </div>
@@ -257,14 +298,22 @@ export function FamilyPage() {
 
       <Sheet open={!!nudgeTo} onClose={() => setNudgeTo(null)}>
         {nudgeTo && (
+          <NudgeComposer to={nudgeTo} onSend={async (text, audio, audioSec) => {
+            await store.sendNudge(fam.id, { from: user.uid, fromName: user.name, to: nudgeTo.uid, text, audio, audioSec })
+            setNudgeTo(null); toast(t('nudgeSent'))
+          }} />
+        )}
+      </Sheet>
+
+      <Sheet open={!!roleFor} onClose={() => setRoleFor(null)}>
+        {roleFor && (
           <div className="stack">
-            <h2>{t('nudge')} · {nudgeTo.name}</h2>
-            {NUDGES.map((n) => (
-              <button key={n} className="option" onClick={async () => {
-                await store.sendNudge(fam.id, { from: user.uid, fromName: user.name, to: nudgeTo.uid, text: n })
-                setNudgeTo(null); toast(t('nudgeSent'))
-              }}>{n}</button>
-            ))}
+            <div className="row" style={{ gap: 12 }}><div className="avatar">{roleFor.avatar}</div><div><h2>{roleFor.name}</h2><p className="faint">Who is {roleFor.uid === user.uid ? 'you' : roleFor.name.split(' ')[0]} in this family?</p></div></div>
+            <RelationPicker value={(fam.roles?.[roleFor.uid] || roleFor.relation) as Relation | undefined} onChange={async (r) => {
+              await store.setMemberRelation(fam.id, roleFor.uid, r)
+              toast(`${roleFor.name.split(' ')[0]} is now ${relationById(r)?.label}`); setRoleFor(null)
+            }} />
+            <p className="faint" style={{ fontSize: 12 }}>Parents (father, mother, grandparents, guardian) manage the children’s phones and approve their requests. Children always share their salah and need a parent’s OK to leave.</p>
           </div>
         )}
       </Sheet>
@@ -418,6 +467,22 @@ export function ChildGuard() {
     return store.watchControls(user.familyId, (c) => setCtl(c[user.uid] || null))
   }, [isChild, user?.familyId, user?.uid]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => (isChild && user ? store.watchDay(user.uid, today, setLog) : undefined), [isChild, user?.uid, today]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The family's creator set who this person is (Mother, Son…): apply it to this phone's own profile.
+  useEffect(() => {
+    if (!user?.familyId) return
+    let busy = false
+    return store.watchFamily(user.familyId, (f) => {
+      const rel = f?.roles?.[user.uid] as Relation | undefined
+      const role = roleForRelation(rel)
+      if (busy || !rel || !role || (rel === user.relation && role === user.role)) return
+      busy = true
+      store.updateProfile(user.uid, { relation: rel, role, ...(role === 'child' ? { share: true } : {}) })
+        .then(() => toast(`You’re set as ${relationById(rel)?.label} in the family 🤍`))
+        .catch(() => { /* a child can't change their own role away from Child; the owner can ask the admin */ })
+        .finally(() => { busy = false })
+    })
+  }, [user?.familyId, user?.uid, user?.role, user?.relation]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const windows = useMemo(() => (place && ctl?.prayerLock ? prayerWindows(place, prefs, ctl.graceMin || 20) : []), [place, prefs.method, prefs.madhab, ctl?.prayerLock, ctl?.graceMin, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const done = PRAYERS.filter((p) => log[p] && log[p] !== 'missed').map((p) => `${today}:${p}`)

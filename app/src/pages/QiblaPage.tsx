@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../lib/app'
 import { useT } from '../lib/i18n'
 import { distanceToKaaba, qiblaDirection } from '../lib/prayer'
+import { play } from '../lib/sfx'
+import { haptic } from '../lib/haptics'
 import { LocationPicker } from './Onboarding'
 
 type OrientationEvt = DeviceOrientationEvent & { webkitCompassHeading?: number; webkitCompassAccuracy?: number }
@@ -84,7 +86,7 @@ export function QiblaPage() {
   const turn = live ? delta(heading!, q) : 0
   const aligned = live && Math.abs(turn) < 5
   const close = live && Math.abs(turn) < 20
-  useEffect(() => { if (aligned) navigator.vibrate?.([30, 40, 30]) }, [aligned])
+  useEffect(() => { if (aligned) { haptic.success(); play('align') } }, [aligned])
 
   if (!place) return <div className="page stack"><h1>{t('qibla')}</h1><LocationPicker /></div>
 

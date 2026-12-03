@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { LocalNotifications } from '@capacitor/local-notifications'
-import { PRAYER_EMOJI, toast } from '../components/ui'
+import { PrayerLogCard } from '../components/PrayerLogCard'
+import { toast } from '../components/ui'
 import { useApp } from '../lib/app'
+import { haptic } from '../lib/haptics'
 import { useT } from '../lib/i18n'
 import { cancelPrayerCheck, platform, snoozePrayer } from '../lib/native'
-import { dayKey, getTimes, PRAYERS, type Prayer } from '../lib/prayer'
+import { dayKey, fmtTime, getTimes, PRAYERS, type Prayer } from '../lib/prayer'
 import { store } from '../lib/store'
 import type { DayLog, Status } from '../lib/types'
-import { CHECK_QUOTES, pickForDay } from '../data/shukr'
 
 const SNOOZE_KEY = 'nk.checkSnooze'
 function snoozed(id: string) {
@@ -79,28 +79,11 @@ export function PrayerCheck() {
   const p = due
   const answer = async (s: Status) => {
     setForced(null)
+    if (s === 'missed') haptic.soft(); else haptic.mark()
     cancelPrayerCheck(p, now)
     await store.setStatus(user.uid, key, p, s, user)
     toast(s === 'missed' ? 'May Allah make it easy. Pray it as qada 🤲' : 'Alhamdulillah 💚')
   }
   const later = () => { setForced(null); snooze(`${key}-${p}`, 15); snoozePrayer(p, t(p), 15); toast('We’ll remind you in 15 minutes 🕌') }
-  const quote = pickForDay(CHECK_QUOTES, PRAYERS.indexOf(p))
-
-  return createPortal(
-    <>
-      <div className="backdrop" onClick={later} />
-      <div className="check-pop" role="dialog" aria-modal>
-        <div className="cp-icon">{PRAYER_EMOJI[p]}</div>
-        <h2>{t('checkTitle').replace('{p}', t(p))}</h2>
-        <p className="cp-quote">“{quote}”</p>
-        <div className="cp-actions">
-          <button className="btn" onClick={() => answer('prayed')}>✅ {t('checkYes')}</button>
-          <button className="btn ghost" onClick={() => answer('jamaah')}>🕌 {t('jamaah')}</button>
-          <button className="btn accent" onClick={later}>⏳ {t('checkNow')}</button>
-          <button className="btn danger" onClick={() => answer('missed')}>{t('checkMissed')}</button>
-        </div>
-      </div>
-    </>,
-    document.body,
-  )
+  return <PrayerLogCard ask prayer={p} time={fmtTime(times.times[p])} onPick={answer} onLater={later} onClose={later} />
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LevelCard } from '../components/Rewards'
 import { Skeleton } from '../components/ui'
 import { useApp } from '../lib/app'
 import { useT } from '../lib/i18n'
@@ -25,8 +26,13 @@ export function Progress() {
 
   return (
     <div className="page stack">
-      <div className="page-head"><div><h1>{t('track')}</h1><div className="sub">{t('last30')}</div></div><div className="chip">🔥 {user.streak || 0} {t('streak')}</div></div>
+      <div className="page-head"><div><h1>{t('track')}</h1></div><div className="chip">🔥 {user.streak || 0} {t('streak')}</div></div>
 
+      <Tasbih />
+
+      <LevelCard user={user} />
+
+      <h3 style={{ marginTop: 8 }}>{t('last30')}</h3>
       <div className="row">
         <div className="stat"><b>{hist ? logged : '…'}</b><span>{t('prayed')}</span></div>
         <div className="stat"><b>{hist ? jamaah : '…'}</b><span>{t('jamaah')}</span></div>
@@ -57,8 +63,6 @@ export function Progress() {
           <button className="icon-btn" aria-label="+1" onClick={() => store.updateProfile(user.uid, { qada: qada + 1 })}>+</button>
         </div>
       </div>
-
-      <Tasbih />
     </div>
   )
 }

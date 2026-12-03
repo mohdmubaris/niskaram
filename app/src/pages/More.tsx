@@ -7,6 +7,7 @@ import { LANGS, useLang, useT } from '../lib/i18n'
 import { autoMadhab, autoMethod, METHOD_LABELS, type MethodKey } from '../lib/prayer'
 import { store } from '../lib/store'
 import { requestNotifications } from '../lib/native'
+import { play } from '../lib/sfx'
 import { LocationPicker } from './Onboarding'
 
 const AVATARS = ['🌙', '🌿', '⭐', '🌸', '🕌', '🌼', '🍃', '☀️', '🦋', '🐪', '📿', '🌻']
@@ -81,9 +82,13 @@ export function More() {
         </div>
         <div className="list-item"><span>🎨</span><div className="grow"><b>{t('accent')}</b>
           <div className="swatches" style={{ marginTop: 10 }}>{ACCENTS.map((a) => (
-            <button key={a.id} className={`swatch ${prefs.accent === a.id ? 'on' : ''}`} style={{ background: a.color, color: a.color }} aria-label={a.label} title={a.label} onClick={() => setPrefs({ accent: a.id })} />
+            <button key={a.id} className={`swatch ${prefs.accent === a.id ? 'on' : ''}`} style={{ background: a.color, color: a.color }} aria-label={a.label} title={a.label} onClick={() => setPrefs({ accent: a.id, accentPicked: true })} />
           ))}</div></div>
         </div>
+        <label className="list-item" style={{ cursor: 'pointer' }}><span>🔔</span>
+          <div className="grow"><b>Sound effects</b><p className="faint">Soft sounds for tasbih taps, points, badges and reminders</p></div>
+          <input type="checkbox" className="switch" checked={prefs.soundFx === true} onChange={(e) => { setPrefs({ soundFx: e.target.checked }); if (e.target.checked) setTimeout(() => play('points'), 50) }} />
+        </label>
       </div>
 
       <div className="card">

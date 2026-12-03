@@ -1,5 +1,6 @@
 import { Component, useEffect, useState, type ReactNode } from 'react'
 import { HashRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { RewardsHost } from './components/Rewards'
 import { Icon, ToastHost } from './components/ui'
 import { AppProvider, useApp } from './lib/app'
 import { useT } from './lib/i18n'
@@ -74,6 +75,7 @@ function Shell() {
       <PrayerCheck />
       <NudgeInbox />
       <PushBridge />
+      <RewardsHost />
     </div>
   )
 

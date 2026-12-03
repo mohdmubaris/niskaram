@@ -53,6 +53,7 @@ const T = {
   maghrib: ['Maghrib', 'المغرب', 'മഗ്‌രിബ്'],
   isha: ['Isha', 'العشاء', 'ഇശാ'],
   nextPrayer: ['Next prayer', 'الصلاة القادمة', 'അടുത്ത നിസ്കാരം'],
+  tomorrow: ['tomorrow', 'غداً', 'നാളെ'],
   in: ['in', 'بعد', 'ഇനി'],
   assalam: ['Assalamu alaikum', 'السلام عليكم', 'അസ്സലാമു അലൈക്കും'],
   tapToLog: ['Tap a prayer once you have prayed', 'اضغط على الصلاة بعد أدائها', 'നിസ്കരിച്ചാൽ ടാപ്പ് ചെയ്യുക'],

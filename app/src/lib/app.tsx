@@ -6,8 +6,12 @@ import { store } from './store'
 import type { AppContent, Profile } from './types'
 
 type Theme = 'system' | 'light' | 'dark'
-export type Accent = 'sky' | 'teal' | 'lavender' | 'rose' | 'coral' | 'sand'
+export type Accent = 'pastel' | 'mint' | 'pearl' | 'gold' | 'sky' | 'teal' | 'lavender' | 'rose' | 'coral' | 'sand'
 export const ACCENTS: { id: Accent; color: string; label: string }[] = [
+  { id: 'pastel', color: '#ffe98f', label: 'Pastel yellow' },
+  { id: 'mint', color: '#9fe8b9', label: 'Light green' },
+  { id: 'pearl', color: '#ffffff', label: 'White' },
+  { id: 'gold', color: '#d4a537', label: 'Gold' },
   { id: 'sky', color: '#3b9be0', label: 'Sky' },
   { id: 'teal', color: '#14a89c', label: 'Teal' },
   { id: 'lavender', color: '#7c66e8', label: 'Lavender' },
@@ -19,6 +23,10 @@ interface Prefs extends PrayerSettings {
   lang: Lang
   theme: Theme
   accent: Accent
+  /** true once the person picked an accent themselves */
+  accentPicked?: boolean
+  /** small sound effects (tasbih taps, points, badges…); off unless the person turns them on */
+  soundFx: boolean
   reminderMin: number
   checkAfterMin: number
   shukrOn: boolean
@@ -30,7 +38,8 @@ interface Prefs extends PrayerSettings {
 const DEFAULT_PREFS: Prefs = {
   lang: (navigator.language || 'en').startsWith('ar') ? 'ar' : (navigator.language || '').startsWith('ml') ? 'ml' : 'en',
   theme: 'system',
-  accent: 'sky',
+  accent: 'pastel',
+  soundFx: false,
   shukrOn: true,
   shukrTime: '21:00',
   morningOn: true,
@@ -42,7 +51,12 @@ const DEFAULT_PREFS: Prefs = {
 }
 
 function loadPrefs(): Prefs {
-  try { return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem('nk.prefs') || '{}') } } catch { return DEFAULT_PREFS }
+  try {
+    const p: Prefs = { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem('nk.prefs') || '{}') }
+    // Pastel yellow is the new default; keep a colour only if the person chose it themselves.
+    if (!p.accentPicked || !ACCENTS.some((a) => a.id === p.accent)) p.accent = DEFAULT_PREFS.accent
+    return p
+  } catch { return DEFAULT_PREFS }
 }
 
 interface Ctx {

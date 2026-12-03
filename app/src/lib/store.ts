@@ -14,8 +14,10 @@ import {
 } from 'firebase/firestore'
 import { auth, cloudEnabled, fdb } from './firebase'
 import { dayKey, PRAYERS, type Prayer } from './prayer'
+import { dayPoints, dayStats, mergeStats, newBadges, weekKeyOf, weekPointsFrom, type RewardsConfig, type Stats } from './rewards'
 import { uid as newId } from './uid'
-import type { Presence, Activity, AppContent, Controls, DayLog, Family, Nudge, NudgeReply, Profile, Role, Status, UnlockRequest } from './types'
+import { roleForRelation, type Relation } from './relations'
+import type { Presence, Activity, AppContent, Controls, DayLog, Family, Nudge, NudgeReply, Profile, Status, UnlockRequest } from './types'
 
 type Unsub = () => void
 const AVATARS = ['🌙', '🌿', '⭐', '🌸', '🕌', '🌼', '🍃', '☀️']
@@ -26,6 +28,17 @@ export const isNative = Capacitor.isNativePlatform() || navigator.userAgent.incl
 
 export function countDone(log?: DayLog) {
   return PRAYERS.filter((p) => log?.[p] && log[p] !== 'missed').length
+}
+
+/** Consecutive days with all five prayers logged (today counts once it is complete). */
+function streakFrom(h: Record<string, DayLog>) {
+  let streak = 0
+  for (let i = 0; i < 120; i++) {
+    const d = new Date(); d.setDate(d.getDate() - i)
+    if (countDone(h[dayKey(d)]) === 5) streak++
+    else if (i > 0) break
+  }
+  return streak
 }
 
 /* ------------------------------------------------------------------ */
@@ -177,31 +190,70 @@ export const store = {
       else { (next as Record<string, unknown>)[prayer] = status; if (prayer !== 'fast') next.at![prayer] = Date.now() }
       return next as DayLog
     }
+    let before: DayLog = {}, after: DayLog
     if (cloudEnabled && fdb) {
       const ref = doc(fdb, 'users', uid, 'days', key)
       const snap = await getDoc(ref)
-      await setDoc(ref, apply((snap.data() as DayLog) || {}))
+      before = (snap.data() as DayLog) || {}
+      after = apply(before)
+      await setDoc(ref, after)
     } else {
       const days = L.get<Record<string, DayLog>>('days', {})
-      days[`${uid}/${key}`] = apply(days[`${uid}/${key}`] || {})
+      before = days[`${uid}/${key}`] || {}
+      after = apply(before)
+      days[`${uid}/${key}`] = after
       L.set('days', days); emit()
     }
     if (me?.familyId && me.share !== false && prayer !== 'fast' && typeof status === 'string') {
       store.addActivity(me.familyId, { uid, name: me.name, avatar: me.avatar, prayer, status, at: Date.now() }).catch(() => {})
     }
-    const streak = await store.computeStreak(uid)
-    await store.updateProfile(uid, { streak })
+    return store.refreshRewards(uid, before, after)
+  },
+
+  async getProfile(uid: string): Promise<Profile | null> {
+    if (cloudEnabled && fdb) { const s = await getDoc(doc(fdb, 'users', uid)); return s.exists() ? (s.data() as Profile) : null }
+    return L.get<Record<string, Profile>>('users', {})[uid] || null
+  },
+
+  /**
+   * Recomputes streak, points, this week's points and badges after a change.
+   * Returns the points just gained (or lost) and any badges newly earned, for a little celebration.
+   */
+  async refreshRewards(uid: string, before?: DayLog, after?: DayLog, bump: { nudgesSent?: number; tasbih?: number } = {}): Promise<{ delta: number; badges: string[] }> {
+    const [h, prof] = await Promise.all([store.history(uid, 120), store.getProfile(uid)])
+    const streak = streakFrom(h)
+    const delta = before || after ? dayPoints(after) - dayPoints(before) : 0
+    // First time: count what's already in the log (last 120 days) instead of starting from zero.
+    const fromHistory = () => Object.values(h).reduce<Stats>((a, d) => mergeStats(a, dayStats(d)), {})
+    const points = prof?.points === undefined ? Object.values(h).reduce((a, d) => a + dayPoints(d), 0) : Math.max(0, (prof.points || 0) + delta)
+    const stats = prof?.stats === undefined ? fromHistory() : mergeStats(mergeStats(prof.stats, dayStats(before), -1), dayStats(after))
+    const bestStreak = Math.max(prof?.bestStreak || 0, streak)
+    const nudgesSent = (prof?.nudgesSent || 0) + (bump.nudgesSent || 0)
+    const tasbihTotal = (prof?.tasbihTotal || 0) + (bump.tasbih || 0)
+    const owned = prof?.badges || []
+    const earned = newBadges({ stats, streak, bestStreak, points, nudgesSent, tasbih: tasbihTotal }, owned)
+    await store.updateProfile(uid, {
+      streak, bestStreak, points, stats, nudgesSent, tasbihTotal, weekPoints: weekPointsFrom(h), weekKey: weekKeyOf(),
+      ...(earned.length ? { badges: [...owned, ...earned] } : {}),
+    })
+    // Let the UI celebrate (+points toast, badge pop-up) wherever the change came from.
+    if (delta > 0 || earned.length) window.dispatchEvent(new CustomEvent('nk-rewards', { detail: { delta, badges: earned } }))
+    return { delta, badges: earned }
   },
 
   async addShukr(uid: string, key: string, text: string) {
+    let before: DayLog = {}
     if (cloudEnabled && fdb) {
-      await setDoc(doc(fdb, 'users', uid, 'days', key), { shukr: arrayUnion(text) }, { merge: true })
-      return
+      const ref = doc(fdb, 'users', uid, 'days', key)
+      before = ((await getDoc(ref)).data() as DayLog) || {}
+      await setDoc(ref, { shukr: arrayUnion(text) }, { merge: true })
+    } else {
+      const days = L.get<Record<string, DayLog>>('days', {})
+      before = days[`${uid}/${key}`] || {}
+      days[`${uid}/${key}`] = { ...before, shukr: [...(before.shukr || []), text] }
+      L.set('days', days); emit()
     }
-    const days = L.get<Record<string, DayLog>>('days', {})
-    const cur = days[`${uid}/${key}`] || {}
-    days[`${uid}/${key}`] = { ...cur, shukr: [...(cur.shukr || []), text] }
-    L.set('days', days); emit()
+    await store.refreshRewards(uid, before, { ...before, shukr: [...(before.shukr || []), text] })
   },
 
   async history(uid: string, days = 35): Promise<Record<string, DayLog>> {
@@ -219,51 +271,59 @@ export const store = {
 
   /** Consecutive days with all five prayers logged (today counts once it is complete). */
   async computeStreak(uid: string) {
-    const h = await store.history(uid, 120)
-    let streak = 0
-    for (let i = 0; i < 120; i++) {
-      const d = new Date(); d.setDate(d.getDate() - i)
-      const done = countDone(h[dayKey(d)]) === 5
-      if (done) streak++
-      else if (i > 0) break
-    }
-    return streak
+    return streakFrom(await store.history(uid, 120))
   },
 
   /* ---------------- family ---------------- */
-  async createFamily(me: Profile, name: string): Promise<Family> {
+  async createFamily(me: Profile, name: string, relation: Relation = 'father'): Promise<Family> {
     const code = makeCode()
+    const role = roleForRelation(relation) === 'child' ? 'parent' : roleForRelation(relation) || 'parent'
     if (cloudEnabled && fdb) {
       const ref = doc(collection(fdb, 'families'))
-      const fam: Family = { id: ref.id, name, code, ownerUid: me.uid, members: [me.uid] }
+      const fam: Family = { id: ref.id, name, code, ownerUid: me.uid, members: [me.uid], roles: { [me.uid]: relation } }
       await setDoc(ref, fam)
       await setDoc(doc(fdb, 'familyCodes', code), { familyId: ref.id })
-      await updateDoc(doc(fdb, 'users', me.uid), { familyId: ref.id, role: me.role === 'child' ? 'adult' : me.role })
+      await updateDoc(doc(fdb, 'users', me.uid), { familyId: ref.id, role, relation })
       return fam
     }
     const id = 'fam-' + newId().slice(0, 8)
     const fams = L.get<Record<string, Family>>('families', {})
-    const fam: Family = { id, name, code, ownerUid: me.uid, members: seedSampleFamily(id, me.uid) }
+    const fam: Family = { id, name, code, ownerUid: me.uid, members: seedSampleFamily(id, me.uid), roles: { [me.uid]: relation } }
     fams[id] = fam; L.set('families', fams)
-    await store.updateProfile(me.uid, { familyId: id })
+    await store.updateProfile(me.uid, { familyId: id, role, relation })
     return fam
   },
 
-  async joinFamily(me: Profile, code: string, role: Role) {
+  /** Join with the invite code, saying who you are (Mother, Son…). The family's creator can change it later. */
+  async joinFamily(me: Profile, code: string, relation: Relation) {
     code = code.trim().toUpperCase()
+    const role = roleForRelation(relation) || 'adult'
     if (cloudEnabled && fdb) {
       const c = await getDoc(doc(fdb, 'familyCodes', code))
       if (!c.exists()) throw new Error('family/not-found')
       const fid = (c.data() as { familyId: string }).familyId
       await updateDoc(doc(fdb, 'families', fid), { members: arrayUnion(me.uid) })
-      await updateDoc(doc(fdb, 'users', me.uid), { familyId: fid, role })
+      await updateDoc(doc(fdb, 'users', me.uid), { familyId: fid, role, relation })
       return
     }
     const fam = Object.values(L.get<Record<string, Family>>('families', {})).find((f) => f.code === code)
     if (!fam) throw new Error('family/not-found')
     const fams = L.get<Record<string, Family>>('families', {})
     fams[fam.id].members = Array.from(new Set([...fam.members, me.uid])); L.set('families', fams)
-    await store.updateProfile(me.uid, { familyId: fam.id, role })
+    await store.updateProfile(me.uid, { familyId: fam.id, role, relation })
+  },
+
+  /** The family's creator sets who is who. Each member's own app then applies it to their profile. */
+  async setMemberRelation(fid: string, uid: string, relation: Relation) {
+    if (cloudEnabled && fdb) { await updateDoc(doc(fdb, 'families', fid), { [`roles.${uid}`]: relation }); return }
+    const fams = L.get<Record<string, Family>>('families', {})
+    if (!fams[fid]) return
+    fams[fid].roles = { ...(fams[fid].roles || {}), [uid]: relation }
+    L.set('families', fams)
+    // demo mode: sample members have no app of their own, so apply it directly
+    const users = L.get<Record<string, Profile>>('users', {})
+    if (users[uid]) { users[uid] = { ...users[uid], relation, role: roleForRelation(relation) || users[uid].role }; L.set('users', users) }
+    emit()
   },
 
   async leaveFamily(me: Profile) {
@@ -301,9 +361,29 @@ export const store = {
   },
 
   async sendNudge(fid: string, n: Omit<Nudge, 'id' | 'at'>) {
-    if (cloudEnabled && fdb) { await addDoc(collection(fdb, 'families', fid, 'nudges'), { ...n, at: Date.now() }); return }
-    const all = L.get<Nudge[]>('nudges.' + fid, [])
-    all.unshift({ ...n, id: newId(), at: Date.now() }); L.set('nudges.' + fid, all.slice(0, 50)); emit()
+    const clean = Object.fromEntries(Object.entries(n).filter(([, v]) => v !== undefined))
+    if (cloudEnabled && fdb) await addDoc(collection(fdb, 'families', fid, 'nudges'), { ...clean, at: Date.now() })
+    else {
+      const all = L.get<Nudge[]>('nudges.' + fid, [])
+      all.unshift({ ...n, id: newId(), at: Date.now() }); L.set('nudges.' + fid, all.slice(0, 50)); emit()
+    }
+    // Count it for the Cheerleader badges.
+    await store.refreshRewards(n.from, undefined, undefined, { nudgesSent: 1 })
+  },
+
+  /** Adds finished tasbih counts to the all-time total (for the Dhikr badges). */
+  async addTasbih(uid: string, n: number) {
+    if (n > 0) await store.refreshRewards(uid, undefined, undefined, { tasbih: n })
+  },
+
+  /* ---------------- rewards config (owner) ---------------- */
+  watchRewardsConfig(cb: (c: RewardsConfig | null) => void): Unsub {
+    if (cloudEnabled && fdb) return onSnapshot(doc(fdb, 'content', 'rewards'), (s) => cb((s.data() as RewardsConfig) || null), () => cb(null))
+    return watchLocal(() => cb(L.get<RewardsConfig | null>('rewards', null)))
+  },
+  async saveRewardsConfig(c: RewardsConfig) {
+    if (cloudEnabled && fdb) { await setDoc(doc(fdb, 'content', 'rewards'), c); return }
+    L.set('rewards', c); emit()
   },
 
   async saveToken(uid: string, token: string, platform: string) {

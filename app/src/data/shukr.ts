@@ -17,6 +17,15 @@ export const MORNING_MESSAGES = [
 
 export const pickForDay = <T,>(list: T[], offset = 0) => list[(Math.floor(Date.now() / 86400000) + offset) % list.length]
 
+/** Shown when someone logs a prayer: a kind reminder to answer honestly, with no shame in "not yet". */
+export const HONESTY_NOTES = [
+  'Allah sees what no one else sees. Answer honestly, this is between you and Him 🤍',
+  '“Does he not know that Allah sees?” (Al-‘Alaq 96:14). Be truthful, even when the answer is “not yet”.',
+  'Honesty is worship too. If you haven’t prayed yet, there’s still time to go now.',
+  '“He knows what the eyes steal and what the hearts conceal.” (Ghafir 40:19). Tell the truth, He loves the truthful.',
+  'No one is judging you here. Allah is the Most Merciful, so be honest and keep trying 🌿',
+]
+
 /** Gentle nudges shown with the "Have you prayed?" check-in. */
 export const CHECK_QUOTES = [
   'Allah is always watching over you. A few minutes for Him brings peace to your whole day.',

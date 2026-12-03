@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { usePresence } from '../lib/presence'
 import { registerPush, watchPushActions } from '../lib/push'
 import { createPortal } from 'react-dom'
+import { VoiceNote } from '../components/NudgeComposer'
+import { play } from '../lib/sfx'
 import { toast } from '../components/ui'
 import { useApp } from '../lib/app'
 import { useT } from '../lib/i18n'
@@ -56,6 +58,8 @@ export function NudgeInbox() {
   const fid = user?.familyId
 
   useEffect(() => (fid ? store.watchNudges(fid, setNudges) : undefined), [fid])
+  const openId = user && fid ? nudges.find((x) => x.to === user.uid && !x.reply && Date.now() - x.at < 12 * 3600000 && !hidden.includes(x.id))?.id : undefined
+  useEffect(() => { if (openId) play('bell') }, [openId])
 
   if (!user || !fid) return null
   const n = nudges.find((x) => x.to === user.uid && !x.reply && Date.now() - x.at < 12 * 3600000 && !hidden.includes(x.id))
@@ -77,7 +81,8 @@ export function NudgeInbox() {
       <div className="check-pop" role="dialog" aria-modal>
         <div className="cp-icon">💌</div>
         <p className="faint">{n.fromName} {t('sentYou')}</p>
-        <h2 style={{ marginTop: 4 }}>{n.text}</h2>
+        {n.text && <h2 style={{ marginTop: 4 }}>{n.text}</h2>}
+        {n.audio && <div style={{ marginTop: 12 }}><VoiceNote src={n.audio} sec={n.audioSec} /></div>}
         <div className="cp-actions" style={{ marginTop: 18 }}>
           {REPLIES.map((x, i) => (
             <button key={x.r} className={`btn ${i === 0 ? '' : i === 1 ? 'accent' : 'ghost'}`} onClick={() => answer(x.r)}>{x.icon} {x.label}</button>

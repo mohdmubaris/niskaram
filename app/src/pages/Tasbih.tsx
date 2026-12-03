@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useT } from '../lib/i18n'
+import { play } from '../lib/sfx'
+import { haptic } from '../lib/haptics'
+import { useApp } from '../lib/app'
+import { store } from '../lib/store'
 
 const DHIKR = [
   { ar: 'سُبْحَانَ ٱللَّٰهِ', en: 'SubhanAllah' },
@@ -16,6 +20,7 @@ function load() {
 /** Tasbih: a ring that fills with each tap until the target, then celebrates and moves to the next dhikr. */
 export function Tasbih() {
   const t = useT()
+  const { user } = useApp()
   const saved = load()
   const [target, setTarget] = useState(saved?.target || 33)
   const [n, setN] = useState(saved?.n || 0)
@@ -38,12 +43,15 @@ export function Tasbih() {
     setRipples((r) => [...r.slice(-4), id])
     setTimeout(() => setRipples((r) => r.filter((x) => x !== id)), 700)
     if (next >= target) {
-      navigator.vibrate?.([40, 60, 80])
+      haptic.success()
+      play('round')
+      if (user) store.addTasbih(user.uid, target).catch(() => {})
       setN(target)
       setCelebrating(true)
       setTimeout(() => { setN(0); setRound((r) => r + 1); setCelebrating(false) }, 900)
     } else {
-      navigator.vibrate?.(10)
+      haptic.tick()
+      play('tap')
       setN(next)
     }
   }
