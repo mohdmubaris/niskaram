@@ -28,10 +28,13 @@ export function Progress() {
     <div className="page stack">
       <div className="page-head"><div><h1>{t('track')}</h1></div><div className="chip">🔥 {user.streak || 0} {t('streak')}</div></div>
 
-      <Tasbih />
+      <div className="dsk-grid stack">
+        <div className="dsk-main stack"><Tasbih /></div>
+        <div className="dsk-side stack"><LevelCard user={user} /></div>
+      </div>
 
-      <LevelCard user={user} />
-
+      <div className="dsk-grid stack">
+      <div className="dsk-main stack">
       <h3 style={{ marginTop: 8 }}>{t('last30')}</h3>
       <div className="row">
         <div className="stat"><b>{hist ? logged : '…'}</b><span>{t('prayed')}</span></div>
@@ -53,7 +56,9 @@ export function Progress() {
           <span className="faint">0</span>{[0, 1, 2, 3, 4, 5].map((n) => <div key={n} className={`day-cell l${n}`} style={{ width: 14, height: 14, borderRadius: 4, animation: 'none' }} />)}<span className="faint">5</span>
         </div>
       </div>
+      </div>
 
+      <div className="dsk-side stack dsk-side-pad">
       <div className="card">
         <h3>{t('qada')}</h3>
         <p className="faint" style={{ marginTop: 4 }}>{t('qadaHint')}</p>
@@ -62,6 +67,8 @@ export function Progress() {
           <div className="center"><div style={{ fontSize: 40, fontWeight: 800 }}>{qada}</div></div>
           <button className="icon-btn" aria-label="+1" onClick={() => store.updateProfile(user.uid, { qada: qada + 1 })}>+</button>
         </div>
+      </div>
+      </div>
       </div>
     </div>
   )

@@ -138,6 +138,12 @@ export interface Ayah {
 
 export interface AppContent {
   announcement?: string
+  /** look of the announcement on the home screen */
+  announcementTone?: 'info' | 'celebration' | 'important'
+  /** hide automatically after this time (ms); 0/empty = keep showing */
+  announcementUntil?: number
+  /** optional button on the announcement */
+  announcementLink?: string
   donationUrl?: string
   shareUrl?: string
   extraDuas?: Dua[]

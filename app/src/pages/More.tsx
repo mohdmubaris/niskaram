@@ -34,6 +34,8 @@ export function More() {
     <div className="page stack">
       <div className="page-head"><h1>{t('more')}</h1></div>
 
+      <div className="more-cols stack">
+
       <div className="card">
         <div className="row">
           <label className="avatar photo-pick" style={{ width: 72, height: 72, fontSize: 34 }} title="Change profile photo">
@@ -125,6 +127,7 @@ export function More() {
         <button className="list-item" onClick={async () => toast((await requestNotifications()) ? '✅ Notifications on' : 'Please allow notifications in your phone settings')}>
           <span>🔔</span><b className="grow">Allow notifications</b><span className="flip">›</span>
         </button>
+      </div>
       </div>
 
       {isAdmin && <Link to="/admin" className="btn ghost" style={{ textDecoration: 'none' }}>🛠️ {t('admin')}</Link>}

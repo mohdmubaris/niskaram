@@ -259,14 +259,17 @@ export function FamilyPage() {
         return (
           <div key={r} className="stack" style={{ gap: 10 }}>
             <p className="member-group">{r === 'parent' ? '👨‍👩 Parents' : r === 'child' ? '🧒 Children' : '🤝 Family'}</p>
-            {group.map((m) => (
-              <MemberCard key={m.uid} m={m} me={user} fam={fam} ctl={controls[m.uid]} onNudge={() => setNudgeTo(m)} onControls={() => setCtlFor(m)} onRole={() => setRoleFor(m)} />
-            ))}
+            <div className="member-list stack">
+              {group.map((m) => (
+                <MemberCard key={m.uid} m={m} me={user} fam={fam} ctl={controls[m.uid]} onNudge={() => setNudgeTo(m)} onControls={() => setCtlFor(m)} onRole={() => setRoleFor(m)} />
+              ))}
+            </div>
           </div>
         )
       })}
       {user.uid === fam.ownerUid && <p className="faint center" style={{ fontSize: 12 }}>Tap a role (✎) to set who is the father, mother, son, daughter…</p>}
 
+      <div className="fam-extras stack">
       <FamilyChallenge members={members} me={user} />
 
       {(user.role === 'parent' || user.uid === fam.ownerUid) && (
@@ -316,6 +319,7 @@ export function FamilyPage() {
         <div className="grow"><b>{t('share')}</b><p className="faint">{t('shareHint')}</p></div>
         <input type="checkbox" className="switch" checked={user.share !== false} onChange={(e) => store.updateProfile(user.uid, { share: e.target.checked })} />
       </label>}
+      </div>
 
       {isChild && leaveReq?.status !== 'approved' ? (
         <div className="card tight row" style={{ marginTop: 28 }}>

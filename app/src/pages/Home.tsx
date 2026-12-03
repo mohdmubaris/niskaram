@@ -13,6 +13,7 @@ import type { DayLog, Status } from '../lib/types'
 import { getWeather, type Weather } from '../lib/weather'
 import { LocationPicker } from './Onboarding'
 import { PrayerLogCard } from '../components/PrayerLogCard'
+import { Announcement } from '../components/AdminPanels'
 
 
 export function useNow(ms = 1000) {
@@ -138,10 +139,12 @@ export function Home() {
         {user.streak ? <div className="chip" title={t('streak')}>🔥 {user.streak}</div> : null}
       </div>
 
-      {content.announcement && (
-        <div className="card soft tight row"><span style={{ fontSize: 22 }}>📣</span><p className="grow" style={{ fontSize: 14 }}>{content.announcement}</p></div>
+      {content.announcement && (!content.announcementUntil || content.announcementUntil > now.getTime()) && (
+        <Announcement text={content.announcement} tone={content.announcementTone} link={content.announcementLink} />
       )}
 
+      <div className="dsk-grid stack">
+      <div className="dsk-main stack">
       <div className="hero hero-next">
         <div className="hn-top">
           <span className="hn-label"><span className="live-dot" /> {t('nextPrayer')}</span>
@@ -183,7 +186,10 @@ export function Home() {
           <label className="check"><input type="checkbox" checked={!!log.fast} onChange={(e) => store.setStatus(user.uid, key, 'fast', e.target.checked || null)} />{t('fasting')}</label>
         </div>
       </div>
+      </div>
 
+      {/* On computers and tablets this column sits beside the prayers; on phones it simply follows them. */}
+      <div className="dsk-side stack">
       <div className="card ayah-card">
         <div className="row between"><h3>{t('ayahOfDay')}</h3><span className="chip green">{ayah.ref}</span></div>
         <p className="arabic" style={{ fontSize: 26, marginTop: 10, textAlign: 'center' }}>{ayah.arabic}</p>
@@ -201,6 +207,8 @@ export function Home() {
       </div>
 
       {user.familyId && <Link to="/family" className="card soft tight row" style={{ textDecoration: 'none', color: 'inherit' }}><span style={{ fontSize: 22 }}>👨‍👩‍👧</span><b className="grow">{t('familyNow')}</b><span className="flip">›</span></Link>}
+      </div>
+      </div>
 
       {pick && (
         <PrayerLogCard

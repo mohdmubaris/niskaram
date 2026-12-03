@@ -1,7 +1,7 @@
 import { Component, useEffect, useState, type ReactNode } from 'react'
 import { HashRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { RewardsHost } from './components/Rewards'
-import { Icon, ToastHost } from './components/ui'
+import { Icon, Star, ToastHost } from './components/ui'
 import { AppProvider, useApp } from './lib/app'
 import { useT } from './lib/i18n'
 import { store } from './lib/store'
@@ -28,6 +28,8 @@ function TabBar() {
   ]
   return (
     <nav className="tabbar">
+      {/* Shown only in the computer sidebar layout */}
+      <div className="tb-brand" aria-hidden><Star size={30} /><b>SalahMate</b></div>
       {tabs.map((x) => <NavLink key={x.to} to={x.to} end className={({ isActive }) => `tab ${isActive ? 'active' : ''}`}>{x.icon}<span>{x.label}</span></NavLink>)}
     </nav>
   )
@@ -35,6 +37,7 @@ function TabBar() {
 
 function Shell() {
   const { user, authReady, prefs } = useApp()
+  const { pathname } = useLocation()
   const [minSplash, setMinSplash] = useState(true)
   const [splashGone, setSplashGone] = useState(false)
   const [forceGo, setForceGo] = useState(false)
@@ -58,7 +61,7 @@ function Shell() {
   else if (!prefs.onboarded) body = <Onboarding />
   else body = (
     <div className="app">
-      <main className="main">
+      <main className={`main ${pathname.startsWith('/admin') ? 'main-wide' : ''}`}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/progress" element={<Progress />} />

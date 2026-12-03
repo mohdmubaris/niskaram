@@ -529,6 +529,15 @@ export const store = {
     return watchLocal(() => cb(Object.values(L.get<Record<string, Presence>>('presence', {}))))
   },
 
+  /** Admin: every family (rules allow admins to read them all). */
+  async listFamilies(): Promise<Family[]> {
+    if (cloudEnabled && fdb) {
+      const s = await getDocs(query(collection(fdb, 'families'), limit(5000)))
+      return s.docs.map((d) => ({ ...(d.data() as Family), id: d.id }))
+    }
+    return Object.values(L.get<Record<string, Family>>('families', {}))
+  },
+
   async stats() {
     if (cloudEnabled && fdb) {
       const [u, f] = await Promise.all([getCountFromServer(collection(fdb, 'users')), getCountFromServer(collection(fdb, 'families'))])
