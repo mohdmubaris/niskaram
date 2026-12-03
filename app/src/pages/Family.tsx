@@ -99,6 +99,7 @@ export function FamilyPage() {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [nudgeTo, setNudgeTo] = useState<Profile | null>(null)
+  const [leaving, setLeaving] = useState(false)
   const [ctlFor, setCtlFor] = useState<Profile | null>(null)
   const [askOpen, setAskOpen] = useState(false)
 
@@ -235,7 +236,15 @@ export function FamilyPage() {
         <input type="checkbox" className="switch" checked={user.share !== false} onChange={(e) => store.updateProfile(user.uid, { share: e.target.checked })} />
       </label>}
 
-      <button className="btn danger" onClick={() => store.leaveFamily(user)}>{t('leave')}</button>
+      <button className="btn danger" style={{ marginTop: 28 }} onClick={() => setLeaving(true)}>{t('leave')}</button>
+      <Sheet open={leaving} onClose={() => setLeaving(false)}>
+        <div className="stack center">
+          <h2>{t('leave')}?</h2>
+          <p className="muted">You’ll stop seeing your family’s salah and they’ll stop seeing yours. You can join again with the invite code.</p>
+          <button className="btn danger" style={{ background: 'var(--danger)', color: '#fff' }} onClick={() => { setLeaving(false); store.leaveFamily(user) }}>{t('leave')}</button>
+          <button className="btn ghost" onClick={() => setLeaving(false)}>Stay</button>
+        </div>
+      </Sheet>
 
       <Sheet open={!!nudgeTo} onClose={() => setNudgeTo(null)}>
         {nudgeTo && (
