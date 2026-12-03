@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Confetti, HomeSkeleton, Icon, PRAYER_EMOJI, Ring, Sheet, toast } from '../components/ui'
+import { createPortal } from 'react-dom'
+import { Confetti, HomeSkeleton, Icon, PRAYER_EMOJI, Ring, toast } from '../components/ui'
 import { ayahForToday } from '../data/duas'
 import { useApp } from '../lib/app'
 import { useLang, useT } from '../lib/i18n'
@@ -192,21 +193,25 @@ export function Home() {
 
       {user.familyId && <Link to="/family" className="card soft tight row" style={{ textDecoration: 'none', color: 'inherit' }}><span style={{ fontSize: 22 }}>👨‍👩‍👧</span><b className="grow">{t('familyNow')}</b><span className="flip">›</span></Link>}
 
-      <Sheet open={!!pick} onClose={() => setPick(null)}>
-        {pick && (
-          <div className="stack">
-            <div className="row"><div className="avatar">{PRAYER_EMOJI[pick]}</div><div><h2>{t(pick)}</h2><p className="faint">{fmtTime(times.times[pick], lang)}</p></div></div>
-            <div>
-              {STATUSES.map(({ s, icon }) => (
-                <button key={s} className={`option ${log[pick] === s ? 'sel' : ''}`} onClick={() => set(pick, s)}>
-                  <span style={{ fontSize: 22 }}>{icon}</span>{t(s)}
+      {pick && createPortal(
+        <>
+          <div className="backdrop" onClick={() => setPick(null)} />
+          <div className="check-pop log-pop" role="dialog" aria-modal>
+            <div className="cp-icon">{PRAYER_EMOJI[pick]}</div>
+            <h2>{t(pick)}</h2>
+            <p className="faint">{fmtTime(times.times[pick], lang)}</p>
+            <div className="log-grid">
+              {STATUSES.map(({ s, icon }, i) => (
+                <button key={s} className={`log-opt ${s} ${log[pick] === s ? 'sel' : ''}`} style={{ ['--i' as string]: i }} onClick={() => set(pick, s)}>
+                  <span className="lo-icon">{icon}</span>{t(s)}
                 </button>
               ))}
-              {log[pick] && <button className="option" style={{ color: 'var(--text-3)' }} onClick={() => set(pick, null)}><span style={{ fontSize: 22 }}>↺</span>{t('clear')}</button>}
             </div>
+            {log[pick] && <button className="btn ghost small" style={{ marginTop: 12 }} onClick={() => set(pick, null)}>↺ {t('clear')}</button>}
           </div>
-        )}
-      </Sheet>
+        </>,
+        document.body,
+      )}
       <Confetti run={party} />
     </div>
   )
