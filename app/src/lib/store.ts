@@ -35,7 +35,9 @@ function streakFrom(h: Record<string, DayLog>) {
   let streak = 0
   for (let i = 0; i < 120; i++) {
     const d = new Date(); d.setDate(d.getDate() - i)
-    if (countDone(h[dayKey(d)]) === 5) streak++
+    const log = h[dayKey(d)]
+    if (countDone(log) === 5) streak++
+    else if (log?.excused) continue // excused days (period, illness, travel) keep the streak without adding to it
     else if (i > 0) break
   }
   return streak
@@ -244,6 +246,18 @@ export const store = {
     // Let the UI celebrate (+points toast, badge pop-up) wherever the change came from.
     if (delta > 0 || earned.length) window.dispatchEvent(new CustomEvent('nk-rewards', { detail: { delta, badges: earned } }))
     return { delta, badges: earned }
+  },
+
+  /** Merge a few fields into a day (habits, excused, qada ticks, salawat…). */
+  async patchDay(uid: string, key: string, patch: Partial<DayLog>) {
+    if (cloudEnabled && fdb) { await setDoc(doc(fdb, 'users', uid, 'days', key), patch, { merge: true }) }
+    else {
+      const days = L.get<Record<string, DayLog>>('days', {})
+      const cur = days[`${uid}/${key}`] || {}
+      days[`${uid}/${key}`] = { ...cur, ...patch, habits: { ...(cur.habits || {}), ...(patch.habits || {}) }, qadaDone: { ...(cur.qadaDone || {}), ...(patch.qadaDone || {}) } }
+      L.set('days', days); emit()
+    }
+    if ('excused' in patch) await store.refreshRewards(uid)
   },
 
   async addShukr(uid: string, key: string, text: string) {

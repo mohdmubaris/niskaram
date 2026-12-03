@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AdminContent, AdminFamilies, AdminOverview, AdminSystem, AdminUsers } from '../components/AdminPanels'
+import { AdminContent, AdminFamilies, AdminOverview, AdminSystem, AdminUsers, DonationEditor } from '../components/AdminPanels'
 import { AdminRewards } from '../components/AdminRewards'
 import { AdminFilterBar, applyAdminFilter, EMPTY_FILTER, type AdminFilter } from '../components/AdminFilters'
 import { Loader, toast } from '../components/ui'
@@ -16,6 +16,7 @@ const TABS = [
   { id: 'families', icon: '👨‍👩‍👧', label: 'Families' },
   { id: 'rewards', icon: '🏅', label: 'Rewards' },
   { id: 'content', icon: '📣', label: 'Content' },
+  { id: 'donations', icon: '💝', label: 'Donations' },
   { id: 'system', icon: '🛠️', label: 'System' },
 ] as const
 type Tab = (typeof TABS)[number]['id']
@@ -57,7 +58,7 @@ export function Admin() {
   // Dashboard-wide filters: every section below sees only the matching people.
   const view = applyAdminFilter(filter, users, pres, families)
   const counts: Partial<Record<Tab, number | undefined>> = { users: view.users?.length, families: view.families?.length }
-  const filterable = tab !== 'content' && tab !== 'system'
+  const filterable = tab !== 'content' && tab !== 'system' && tab !== 'donations'
 
   return (
     <div className="page admin-shell">
@@ -91,6 +92,7 @@ export function Admin() {
           {tab === 'families' && <AdminFamilies families={view.families} users={users} />}
           {tab === 'rewards' && <AdminRewards users={view.users} />}
           {tab === 'content' && <AdminContent content={content} />}
+          {tab === 'donations' && <div className="adm-narrow"><DonationEditor content={content} /></div>}
           {tab === 'system' && <AdminSystem users={users} families={families} pres={pres} reload={load} />}
         </section>
       </div>

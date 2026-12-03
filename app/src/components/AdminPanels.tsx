@@ -101,6 +101,7 @@ export function AdminOverview({ users, families, pres, go }: { users: Profile[] 
             <h3>⚡ Quick actions</h3>
             <div className="adm-quick">
               <button className="btn small" onClick={() => go('content')}>📣 Post announcement</button>
+              <button className="btn small ghost" onClick={() => go('donations')}>💝 Donation link</button>
               <button className="btn small ghost" onClick={() => exportUsersCsv(users, pres)}>⬇️ Export users (CSV)</button>
               <button className="btn small ghost" onClick={() => go('rewards')}>🏅 Manage badges</button>
               <button className="btn small ghost" onClick={() => go('system')}>🛠️ System</button>
@@ -306,7 +307,6 @@ export function AdminContent({ content }: { content: AppContent }) {
   const [tone, setTone] = useState<NonNullable<AppContent['announcementTone']>>(content.announcementTone || 'info')
   const [until, setUntil] = useState(content.announcementUntil ? new Date(content.announcementUntil).toISOString().slice(0, 16) : '')
   const [annLink, setAnnLink] = useState(content.announcementLink || '')
-  const [don, setDon] = useState(content.donationUrl || '')
   const [shr, setShr] = useState(content.shareUrl || '')
   const [dua, setDua] = useState<Dua>({ id: '', title: '', category: 'Daily life', arabic: '', translit: '', meaning: '', ref: '' })
   const [ayah, setAyah] = useState<Ayah>({ arabic: '', meaning: '', ref: '' })
@@ -315,6 +315,8 @@ export function AdminContent({ content }: { content: AppContent }) {
   return (
     <div className="adm-cols">
       <div className="stack">
+        <DonationEditor content={content} />
+
         <div className="card stack">
           <div className="row between"><h3>📣 Announcement</h3><span className={`chip ${live ? 'green' : ''}`}>{live ? '● Live' : 'Not showing'}</span></div>
           <p className="faint" style={{ fontSize: 13 }}>Shown at the top of everyone’s Today screen.</p>
@@ -332,10 +334,9 @@ export function AdminContent({ content }: { content: AppContent }) {
         </div>
 
         <div className="card stack">
-          <h3>🔗 Links</h3>
-          <label className="field"><span>Donation link</span><input className="input" type="url" value={don} onChange={(e) => setDon(e.target.value)} placeholder="https://…" /></label>
-          <label className="field"><span>App download / website link (Share button)</span><input className="input" type="url" value={shr} onChange={(e) => setShr(e.target.value)} placeholder="https://…" /></label>
-          <button className="btn" onClick={async () => { await store.saveContent({ donationUrl: don.trim(), shareUrl: shr.trim() }); toast('Saved for everyone') }}>Save links</button>
+          <h3>🔗 Share link</h3>
+          <label className="field"><span>App download / website link (used by the Share button)</span><input className="input" type="url" value={shr} onChange={(e) => setShr(e.target.value)} placeholder="https://niskaram-78425.web.app" /></label>
+          <button className="btn" onClick={async () => { await store.saveContent({ shareUrl: shr.trim() }); toast('Saved for everyone') }}>Save share link</button>
         </div>
       </div>
 
@@ -371,6 +372,49 @@ export function AdminContent({ content }: { content: AppContent }) {
               <button className="btn danger small" onClick={() => store.saveContent({ extraAyahs: (content.extraAyahs || []).filter((_, k) => k !== i) })}>Remove</button></div>
           ))}
         </div>
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Donations                                                           */
+/* ------------------------------------------------------------------ */
+const isUrl = (s: string) => { try { const u = new URL(s); return u.protocol === 'https:' || u.protocol === 'http:' } catch { return false } }
+export function DonationEditor({ content }: { content: AppContent }) {
+  const [url, setUrl] = useState(content.donationUrl || '')
+  const [label, setLabel] = useState(content.donationLabel || 'Donate')
+  const [note, setNote] = useState(content.donationNote || '')
+  const live = !!content.donationUrl
+  const valid = !url.trim() || isUrl(url.trim())
+  const save = async () => {
+    if (!valid) { toast('That link doesn’t look right. It should start with https://'); return }
+    await store.saveContent({ donationUrl: url.trim(), donationLabel: label.trim() || 'Donate', donationNote: note.trim() })
+    toast(url.trim() ? 'Donation button is live for everyone 🤲' : 'Donation button hidden (shows “coming soon”)')
+  }
+  return (
+    <div className="card stack donation-editor" id="donation">
+      <div className="row between"><h3>💝 Donations (sadaqah)</h3><span className={`chip ${live ? 'green' : ''}`}>{live ? '● Live' : 'Not set'}</span></div>
+      <p className="faint" style={{ fontSize: 13 }}>The Donate button on everyone’s More → Support card. Use any page: PayPal, Stripe, LaunchGood, Buy Me a Coffee, bank details page…</p>
+      <label className="field"><span>Donation link</span>
+        <input className={`input ${valid ? '' : 'bad'}`} type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.paypal.com/donate/…" />
+      </label>
+      <div className="row" style={{ flexWrap: 'wrap' }}>
+        <label className="field grow"><span>Button text</span><input className="input" value={label} maxLength={24} onChange={(e) => setLabel(e.target.value)} placeholder="Donate" /></label>
+        <label className="field grow"><span>Short message (optional)</span><input className="input" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder="Every gift keeps it free for someone else" /></label>
+      </div>
+      <div>
+        <p className="faint" style={{ fontSize: 12, marginBottom: 6 }}>Preview</p>
+        <div className="card hero" style={{ padding: 16 }}>
+          <b style={{ color: '#fff' }}>🤍 Support SalahMate</b>
+          {note.trim() && <p style={{ marginTop: 6, opacity: 0.92, fontSize: 13 }}>{note}</p>}
+          {url.trim() && valid ? <span className="btn accent small" style={{ marginTop: 10 }}>🤲 {label || 'Donate'}</span> : <p className="chip glass" style={{ marginTop: 10 }}>Donation link coming soon</p>}
+        </div>
+      </div>
+      <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <button className="btn grow" onClick={save}>Save</button>
+        {url.trim() && valid && <a className="btn ghost" href={url.trim()} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>Test link ↗</a>}
+        {live && <button className="btn ghost" onClick={async () => { setUrl(''); await store.saveContent({ donationUrl: '' }); toast('Donation button hidden') }}>Remove</button>}
       </div>
     </div>
   )

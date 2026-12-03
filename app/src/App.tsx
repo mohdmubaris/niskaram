@@ -53,9 +53,9 @@ function Shell() {
   let body
   if (!authReady && !forceGo) body = null
   // Website visitors who aren't signed in see the homepage first; the installed apps go straight to sign-in.
-  else if (!user) body = !isNative &&pathname !== '/signin' && pathname !== '/signup' && pathname !== '/admin'
+  else if (!user) body = !isNative &&pathname !== '/signin' && pathname !== '/signup' && pathname !== '/manage'
     ? <Landing />
-    : <AuthPage key={pathname} initial={pathname === '/signin' || pathname === '/admin' ? 'signin' : 'signup'} />
+    : <AuthPage key={pathname} initial={pathname === '/signin' || pathname === '/manage' ? 'signin' : 'signup'} />
   else if (user.disabled) body = (
     <div className="main page stack center" style={{ paddingTop: 80 }}>
       <h1>Account paused</h1><p className="muted">Please contact support if you think this is a mistake.</p>
@@ -65,7 +65,7 @@ function Shell() {
   else if (!prefs.onboarded) body = <Onboarding />
   else body = (
     <div className="app">
-      <main className={`main ${pathname.startsWith('/admin') ? 'main-wide' : ''}`}>
+      <main className={`main ${pathname.startsWith('/manage') ? 'main-wide' : ''}`}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/progress" element={<Progress />} />
@@ -73,7 +73,9 @@ function Shell() {
           <Route path="/duas" element={<Duas />} />
           <Route path="/family" element={<FamilyPage />} />
           <Route path="/more" element={<More />} />
-          <Route path="/admin" element={<Admin />} />
+          <Route path="/manage" element={<Admin />} />
+          {/* old admin address no longer opens the dashboard */}
+          <Route path="/admin" element={<Navigate to="/" replace />} />
           <Route path="/signin" element={<Navigate to="/" replace />} />
           <Route path="/signup" element={<Navigate to="/" replace />} />
           <Route path="/welcome" element={<Navigate to="/" replace />} />

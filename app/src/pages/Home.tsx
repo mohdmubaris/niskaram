@@ -13,6 +13,9 @@ import type { DayLog, Status } from '../lib/types'
 import { getWeather, type Weather } from '../lib/weather'
 import { LocationPicker } from './Onboarding'
 import { PrayerLogCard } from '../components/PrayerLogCard'
+import { AdhkarFlow } from '../components/AdhkarFlow'
+import { DailyHabits, ExcuseCard, JumuahCard, QadaTick, SunnahFastCard, WeeklyRecap } from '../components/TodayExtras'
+import { AFTER_SALAH } from '../data/adhkar'
 import { Announcement } from '../components/AdminPanels'
 
 
@@ -72,6 +75,9 @@ export function Home() {
   const now = useNow()
   const [log, setLog] = useState<DayLog | null>(null)
   const [pick, setPick] = useState<Prayer | null>(null)
+  // After marking a prayer: offer the sunnah adhkar (prompt → full deck).
+  const [after, setAfter] = useState<Prayer | null>(null)
+  const [afterOpen, setAfterOpen] = useState(false)
   const [party, setParty] = useState(0)
   const [weather, setWeather] = useState<Weather | null>(null)
   const [shukr, setShukr] = useState('')
@@ -116,6 +122,7 @@ export function Home() {
     if (s === 'missed') haptic.soft(); else if (s) haptic.mark()
     if (s) cancelPrayerCheck(p)
     await store.setStatus(user.uid, key, p, s, user)
+    if ((s === 'prayed' || s === 'jamaah' || s === 'late') && user.afterSalahFlow !== false) setTimeout(() => setAfter(p), 900)
   }
   const saveShukr = async () => {
     if (!shukr.trim()) return
@@ -164,21 +171,24 @@ export function Home() {
 
       {done === 5 ? <div className="card soft center pop-in" style={{ fontWeight: 700 }}>{t('allDone')}</div> : <p className="faint center">{t('tapToLog')}</p>}
 
-      <div className="timeline">
+      <div className={`timeline ${log.excused ? 'excused' : ''}`}>
         {PRAYERS.map((p, i) => {
           const st = log[p]
           const isNext = np.next === p && nextIsToday
           const past = times.times[p] <= now
           return (
-            <button key={p} className={`prayer-row ${isNext ? 'next' : ''} ${past && !st ? 'pending' : ''}`} style={{ ['--i' as string]: i }} onClick={() => setPick(p)}>
-              <div className="p-icon">{PRAYER_EMOJI[p]}</div>
-              <div className="grow">
-                <div className="p-name">{t(p)}</div>
-                <div className="p-time">{fmtTime(times.times[p], lang)}{st ? ` · ${t(st)}` : ''}</div>
-              </div>
-              {isNext && !st && <span className="count-pill">{t('in')} {fmtCountdown(left)}</span>}
-              <div className={`status-dot ${st || ''}`}>{st === 'missed' ? <Icon.x /> : st === 'late' ? <Icon.clock /> : st ? <Icon.check /> : null}</div>
-            </button>
+            <div key={p} className="prayer-wrap">
+              <button className={`prayer-row ${isNext ? 'next' : ''} ${past && !st && !log.excused ? 'pending' : ''}`} style={{ ['--i' as string]: i }} onClick={() => setPick(p)}>
+                <div className="p-icon">{PRAYER_EMOJI[p]}</div>
+                <div className="grow">
+                  <div className="p-name">{t(p)}</div>
+                  <div className="p-time">{fmtTime(times.times[p], lang)}{st ? ` · ${t(st)}` : ''}</div>
+                </div>
+                {isNext && !st && <span className="count-pill">{t('in')} {fmtCountdown(left)}</span>}
+                <div className={`status-dot ${st || ''}`}>{st === 'missed' ? <Icon.x /> : st === 'late' ? <Icon.clock /> : st ? <Icon.check /> : null}</div>
+              </button>
+              <QadaTick user={user} dayKeyStr={key} log={log} prayer={p} />
+            </div>
           )
         })}
         <div className="row card tight between">
@@ -186,6 +196,9 @@ export function Home() {
           <label className="check"><input type="checkbox" checked={!!log.fast} onChange={(e) => store.setStatus(user.uid, key, 'fast', e.target.checked || null)} />{t('fasting')}</label>
         </div>
       </div>
+      <JumuahCard user={user} dayKeyStr={key} log={log} times={times} now={now} />
+      <SunnahFastCard user={user} times={times} now={now} />
+      <ExcuseCard user={user} dayKeyStr={key} log={log} />
       </div>
 
       {/* On computers and tablets this column sits beside the prayers; on phones it simply follows them. */}
@@ -195,6 +208,9 @@ export function Home() {
         <p className="arabic" style={{ fontSize: 26, marginTop: 10, textAlign: 'center' }}>{ayah.arabic}</p>
         <p className="muted" style={{ marginTop: 6, textAlign: 'center' }}>{ayah.meaning}</p>
       </div>
+
+      <DailyHabits user={user} dayKeyStr={key} log={log} times={times} now={now} />
+      <WeeklyRecap user={user} now={now} />
 
       <div className="card">
         <div className="row between"><h3>💚 {t('shukr')}</h3><span className="faint">{(log.shukr || []).length} today</span></div>
@@ -214,6 +230,22 @@ export function Home() {
         <PrayerLogCard
           prayer={pick} time={fmtTime(times.times[pick], lang)} current={log[pick]}
           onPick={(s) => set(pick, s)} onClear={() => set(pick, null)} onClose={() => setPick(null)}
+        />
+      )}
+      {after && !afterOpen && (
+        <div className="after-prompt" role="status">
+          <span className="ap-ic">📿</span>
+          <div className="grow"><b>Stay a minute with Allah?</b><small>The sunnah adhkar after {t(after)}: about 2 minutes.</small></div>
+          <button className="btn small accent" onClick={() => setAfterOpen(true)}>Start</button>
+          <button className="plc-x" onClick={() => setAfter(null)} aria-label="Not now">×</button>
+        </div>
+      )}
+      {after && afterOpen && (
+        <AdhkarFlow
+          title={`After ${t(after)}`} subtitle="Sunnah adhkar after salah"
+          items={AFTER_SALAH}
+          onClose={() => { setAfterOpen(false); setAfter(null) }}
+          onFinish={() => store.patchDay(user.uid, key, { habits: { afterSalah: ((log.habits?.afterSalah) || 0) + 1 } })}
         />
       )}
       <Confetti run={party} />

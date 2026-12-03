@@ -58,7 +58,7 @@ export function PrayerCheck() {
     return () => off?.remove()
   }, [user?.uid]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!user || !place || !log || prefs.checkAfterMin <= 0) return null
+  if (!user || !place || !log || prefs.checkAfterMin <= 0 || log.excused) return null
 
   // Find the prayer whose time has started (plus the delay) and whose window is still open.
   const times = getTimes(place, prefs, now)

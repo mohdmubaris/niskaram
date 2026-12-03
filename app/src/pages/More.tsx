@@ -68,8 +68,9 @@ export function More() {
       <div className="card hero" style={{ padding: 20 }}>
         <div className="row"><Icon.heart /><h2 style={{ color: '#fff' }}>{t('donate')}</h2></div>
         <p style={{ marginTop: 8, opacity: 0.92, fontSize: 14 }}>{t('donateBody')}</p>
+        {content.donationNote && <p style={{ marginTop: 6, opacity: 0.92, fontSize: 13, fontWeight: 600 }}>{content.donationNote}</p>}
         {content.donationUrl
-          ? <a className="btn accent" style={{ marginTop: 14, textDecoration: 'none' }} href={content.donationUrl} target="_blank" rel="noreferrer">🤲 Donate</a>
+          ? <a className="btn accent" style={{ marginTop: 14, textDecoration: 'none' }} href={content.donationUrl} target="_blank" rel="noreferrer">🤲 {content.donationLabel || 'Donate'}</a>
           : <p className="chip glass" style={{ marginTop: 12 }}>{t('donateSoon')}</p>}
       </div>
 
@@ -107,6 +108,10 @@ export function More() {
           <div className="grow"><b>Sound effects</b><p className="faint">Soft sounds for tasbih taps, points, badges and reminders</p></div>
           <input type="checkbox" className="switch" checked={prefs.soundFx === true} onChange={(e) => { setPrefs({ soundFx: e.target.checked }); if (e.target.checked) setTimeout(() => play('points'), 50) }} />
         </label>
+        <label className="list-item" style={{ cursor: 'pointer' }}><span>📿</span>
+          <div className="grow"><b>Adhkar after each prayer</b><p className="faint">After you mark a prayer, offer the 2-minute sunnah adhkar</p></div>
+          <input type="checkbox" className="switch" checked={user.afterSalahFlow !== false} onChange={(e) => store.updateProfile(user.uid, { afterSalahFlow: e.target.checked })} />
+        </label>
       </div>
 
       <div className="card">
@@ -130,7 +135,7 @@ export function More() {
       </div>
       </div>
 
-      {isAdmin && <Link to="/admin" className="btn ghost" style={{ textDecoration: 'none' }}>🛠️ {t('admin')}</Link>}
+      {isAdmin && <Link to="/manage" className="btn ghost" style={{ textDecoration: 'none' }}>🛠️ {t('admin')}</Link>}
       <button className="btn danger" onClick={() => store.signOut()}>{t('signOut')}</button>
       <p className="faint center">{t('about')}<br />v{__APP_VERSION__}{store.cloud ? '' : ' · demo mode'}</p>
 

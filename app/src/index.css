@@ -1219,3 +1219,111 @@ button.adm-kpi:hover { transform: translateY(-2px); border-color: rgba(var(--acc
   .lp *, .lp *::before, .lp *::after { animation: none !important; transition: none !important; }
   [data-reveal], .lp-in { opacity: 1 !important; transform: none !important; }
 }
+
+/* =====================================================================
+   Daily engagement: adhkar deck, habits, Jumu'ah, sunnah fasts, recap,
+   excuse mode, qada ticks, mood reset, family garden
+   ===================================================================== */
+.ad-wrap { position: fixed; inset: 0; z-index: 105; display: grid; place-items: end center; padding: 12px; background: rgba(4, 18, 12, 0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: fade 0.25s both; }
+.ad { width: min(480px, 100%); max-height: calc(100dvh - 24px); overflow: auto; border-radius: 28px; padding: 16px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 30px 80px -24px rgba(0, 0, 0, 0.6); animation: sheetIn 0.45s cubic-bezier(0.2, 1, 0.3, 1) both; }
+@keyframes sheetIn { from { transform: translateY(60px); opacity: 0; } }
+.ad-head { display: flex; align-items: center; gap: 10px; }
+.ad-head b { display: block; font-size: 18px; }
+.ad-head small { color: var(--text-2); font-size: 12.5px; }
+.ad-dots { display: flex; gap: 5px; margin: 12px 0; }
+.ad-dots i { flex: 1; height: 4px; border-radius: 4px; background: var(--surface-2); transition: background 0.3s; }
+.ad-dots i.on { background: var(--accent-strong); }
+.ad-dots i.done { background: var(--green-500); }
+.ad-card { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; padding: 20px 14px; border-radius: 22px; text-align: center; background: radial-gradient(120% 120% at 50% 0%, rgba(var(--accent-rgb), 0.14), transparent 60%), var(--surface-2); animation: cardSwap 0.4s cubic-bezier(0.2, 1, 0.3, 1) both; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.ad-card:active { transform: scale(0.985); }
+@keyframes cardSwap { from { opacity: 0; transform: translateX(30px); } }
+.ad-ar { font-size: clamp(22px, 5.6vw, 28px); line-height: 1.9; color: var(--text); }
+.ad-en { color: var(--text-2); font-size: 14px; line-height: 1.55; }
+.ad-ref { font-size: 11.5px; font-weight: 800; color: var(--text-3); letter-spacing: 0.04em; }
+.ad-counter { position: relative; width: 76px; height: 76px; margin-top: 6px; }
+.ad-counter svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ad-track { fill: none; stroke: var(--border); stroke-width: 5; }
+.ad-bar { fill: none; stroke: var(--green-500); stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset 0.3s; }
+.ad-counter span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: var(--text-2); }
+.ad-counter b { font-size: 20px; color: var(--text); margin-right: 1px; }
+.ad-done { text-align: center; padding: 26px 8px 8px; animation: rise 0.4s both; }
+
+.after-prompt {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-bottom) + 96px); z-index: 70; width: min(460px, calc(100% - 24px));
+  display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
+  animation: promptIn 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+@keyframes promptIn { from { transform: translate(-50%, 40px); opacity: 0; } }
+.after-prompt b { display: block; font-size: 14.5px; }
+.after-prompt small { display: block; font-size: 12px; color: var(--text-2); }
+.ap-ic { font-size: 24px; animation: floatTag 3s ease-in-out infinite; }
+@media (min-width: 1024px) { .after-prompt { bottom: 28px; left: calc(50% + 134px); } }
+
+.habits { display: grid; gap: 8px; margin-top: 10px; }
+.habit { display: flex; align-items: center; gap: 12px; width: 100%; text-align: start; padding: 11px 12px; border-radius: 16px; background: var(--surface-2); border: 1.5px solid transparent; transition: all 0.2s; }
+.habit b { display: block; font-size: 14.5px; }
+.habit small { display: block; font-size: 12px; color: var(--text-2); }
+.habit-ic { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; background: var(--surface); flex-shrink: 0; }
+.habit.now { border-color: rgba(var(--accent-rgb), 0.6); background: var(--accent-100); }
+.habit.done .habit-ic { background: var(--green-500); color: #fff; font-weight: 900; }
+.habit.done b { text-decoration: none; opacity: 0.8; }
+
+.jumuah { background: linear-gradient(150deg, var(--surface), color-mix(in srgb, var(--green-500) 10%, var(--surface))); }
+.jm-list { display: grid; gap: 8px; margin-top: 10px; }
+.jm-list > button { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 14px; background: var(--surface-2); font-weight: 700; text-align: start; }
+.jm-list > button i { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--green-400); display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 900; color: #fff; }
+.jm-list > button.done i { background: var(--green-500); border-color: var(--green-500); }
+.jm-salawat { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); }
+.jm-count { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; align-content: center; background: linear-gradient(135deg, var(--accent), var(--accent-strong)); color: var(--accent-on); box-shadow: 0 8px 20px -10px rgba(var(--accent-rgb), 0.9); transition: transform 0.12s; }
+.jm-count:active { transform: scale(0.9); }
+.jm-count b { font-size: 20px; line-height: 1; }
+.jm-count small { font-size: 10px; font-weight: 700; }
+.jm-hour { margin-top: 10px; font-size: 13px; color: var(--text-2); }
+.jm-hour.now { color: var(--text); font-weight: 700; padding: 10px 12px; border-radius: 14px; background: var(--accent-100); animation: breathe 2.4s ease-in-out infinite; }
+.sunnah-fast { background: linear-gradient(135deg, var(--surface), var(--accent-100)); }
+.sunnah-fast.on { border-color: rgba(34, 165, 108, 0.45); }
+.excuse.on { background: linear-gradient(135deg, var(--surface), color-mix(in srgb, #b07cd8 10%, var(--surface))); border-color: rgba(176, 124, 216, 0.4); }
+.timeline.excused .prayer-row { opacity: 0.55; }
+.prayer-wrap { display: flex; flex-direction: column; }
+.qada-tick { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; margin: 4px 10px 0 0; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--text-2); background: var(--surface-2); border: 1px dashed var(--border); animation: rise 0.3s both; }
+.qada-tick i { font-style: normal; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: var(--surface); }
+.qada-tick.done { color: var(--green-600); border-style: solid; border-color: rgba(34, 165, 108, 0.4); }
+.qada-tick.done i { background: var(--green-500); color: #fff; }
+:root[data-theme='dark'] .qada-tick.done { color: var(--green-300); }
+.qada-plan { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.recap-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.recap-grid > div { text-align: center; padding: 10px 4px; border-radius: 14px; background: var(--surface-2); }
+.recap-grid b { display: block; font-size: 20px; }
+.recap-grid b small { font-size: 12px; opacity: 0.6; }
+.recap-grid span { font-size: 11px; color: var(--text-2); font-weight: 700; }
+.recap-bar, .garden-bar { height: 6px; border-radius: 6px; background: var(--surface-2); overflow: hidden; margin-top: 10px; }
+.recap-bar i, .garden-bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--green-400), var(--accent-strong)); transition: width 0.8s; }
+.tasbih-seg button { font-size: 12px; }
+
+.mood-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mood { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 6px; border-radius: 18px; background: var(--surface); border: 1.5px solid var(--border); font-weight: 700; font-size: 13px; transition: all 0.2s; animation: rise 0.4s both; animation-delay: calc(var(--i) * 40ms); }
+.mood span { font-size: 28px; transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.mood:hover span { transform: scale(1.15); }
+.mood.on { border-color: var(--accent-strong); background: var(--accent-100); }
+.mood-step { display: flex; gap: 12px; align-items: flex-start; animation: rise 0.4s both; }
+.mood-step small { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+.mood-n { width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: var(--accent-on); background: linear-gradient(135deg, var(--accent), var(--accent-strong)); }
+.mood-steps > .mood-step:nth-child(2) { animation-delay: 0.08s; }
+.mood-steps > .mood-step:nth-child(3) { animation-delay: 0.16s; }
+
+.garden { background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--green-500) 7%, var(--surface))); }
+.garden-svg { width: 100%; max-width: 420px; display: block; margin: 6px auto 0; }
+.g-ground { fill: color-mix(in srgb, var(--green-500) 22%, transparent); }
+.g-trunk { fill: none; stroke: #8a6a4a; stroke-width: 9; stroke-linecap: round; }
+.g-leaf { fill: var(--surface-2); transition: r 0.6s cubic-bezier(0.3, 1.6, 0.5, 1), fill 0.6s; }
+.g-leaf.on { fill: var(--green-500); opacity: 0.92; animation: leafSway 4s ease-in-out infinite; animation-delay: calc(var(--i) * -0.2s); transform-box: fill-box; transform-origin: center; }
+.g-leaf.on:nth-child(3n) { fill: var(--green-400); }
+.g-leaf.on:nth-child(4n) { fill: var(--green-600); }
+@keyframes leafSway { 50% { transform: translateY(-1.5px) scale(1.05); } }
+.g-bloom { animation: pop 0.6s cubic-bezier(0.3, 1.8, 0.5, 1) both; animation-delay: calc(var(--i) * 0.08s); }
+.g-fruit { animation: pop 0.5s both; }
+@media (min-width: 768px) { .mood-grid { grid-template-columns: repeat(6, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .g-leaf.on, .ap-ic, .jm-hour.now { animation: none; } }
+.adm-narrow { max-width: 640px; }
+.input.bad { border-color: #c2453d; box-shadow: 0 0 0 3px rgba(194, 69, 61, 0.15); }
+.donation-editor { background: linear-gradient(160deg, var(--surface), var(--accent-100)); }

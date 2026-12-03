@@ -1,8 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Profile } from '../lib/types'
 import { Av } from './Avatar'
+import { useApp } from '../lib/app'
+import { nextPrayer } from '../lib/prayer'
 
-const PRESETS = ['Time for salah 🤲', 'Let’s pray together 🕌', 'Don’t miss Asr 🌤️', 'Proud of you, MashaAllah ⭐', 'Fajr time, wake up 🌅']
+const NAMES: Record<string, string> = { fajr: 'Fajr', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' }
+/** Warm, one-tap messages first (dua for you, join me, Fajr relay), then gentle reminders. */
+function usePresets() {
+  const { place, prefs } = useApp()
+  if (!place) return ['🤲 I just made dua for you', '🕌 Praying now, join me?', '🌅 Fajr relay: it’s time for Fajr, wake up 🤍', 'Time for salah 🤲', 'Proud of you, MashaAllah ⭐']
+  const np = nextPrayer(place, prefs)
+  const cur = np.current ? NAMES[np.current] : NAMES[np.next]
+  return [
+    '🤲 I just made dua for you',
+    `🕌 Praying ${cur} now, join me?`,
+    '🌅 Fajr relay: it’s time for Fajr, wake up 🤍',
+    `Don’t miss ${NAMES[np.next]} 🤲`,
+    'Let’s pray together 🕌',
+    'Proud of you, MashaAllah ⭐',
+  ]
+}
 const MAX_SEC = 20
 const MAX_CHARS = 200
 
@@ -43,8 +60,9 @@ export function VoiceNote({ src, sec }: { src: string; sec?: number }) {
 }
 
 /** Write a kind reminder: pick a ready message or type your own, and optionally add a voice note. */
-export function NudgeComposer({ to, onSend }: { to: Profile; onSend: (text: string, audio?: string, audioSec?: number) => Promise<void> }) {
-  const [text, setText] = useState('')
+export function NudgeComposer({ to, onSend, initial = '' }: { to: Profile; onSend: (text: string, audio?: string, audioSec?: number) => Promise<void>; initial?: string }) {
+  const presets = usePresets()
+  const [text, setText] = useState(initial)
   const [audio, setAudio] = useState<{ url: string; sec: number } | null>(null)
   const [rec, setRec] = useState<{ start: number } | null>(null)
   const [now, setNow] = useState(0)
@@ -105,7 +123,7 @@ export function NudgeComposer({ to, onSend }: { to: Profile; onSend: (text: stri
       </div>
 
       <div className="preset-chips">
-        {PRESETS.map((p) => <button key={p} type="button" className={`pchip-btn ${text === p ? 'on' : ''}`} onClick={() => setText(p)}>{p}</button>)}
+        {presets.map((p) => <button key={p} type="button" className={`pchip-btn ${text === p ? 'on' : ''}`} onClick={() => setText(p)}>{p}</button>)}
       </div>
 
       <div className="field">

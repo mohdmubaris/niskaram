@@ -7,6 +7,14 @@ export type DayLog = Partial<Record<Prayer, Status>> & {
   at?: Partial<Record<Prayer, number>>
   /** gratitude notes for the day */
   shukr?: string[]
+  /** excused today (period, illness, travel hardship): the streak is kept, check-ins pause */
+  excused?: boolean
+  /** extra qada prayers made up today, per daily prayer */
+  qadaDone?: Partial<Record<Prayer, boolean>>
+  /** daily habits ticked off */
+  habits?: { morning?: boolean; evening?: boolean; mulk?: boolean; kahf?: boolean; ghusl?: boolean; afterSalah?: number }
+  /** Jumu'ah salawat counter */
+  salawat?: number
 }
 export type Role = 'adult' | 'parent' | 'child'
 
@@ -19,6 +27,10 @@ export interface Profile {
   familyId?: string | null
   streak?: number
   qada?: number
+  /** qada plan: make up this many extra prayers after each daily prayer (0 = off) */
+  qadaPace?: number
+  /** show the adhkar card after marking a prayer (default on) */
+  afterSalahFlow?: boolean
   disabled?: boolean
   createdAt?: number
   sample?: boolean
@@ -145,6 +157,10 @@ export interface AppContent {
   /** optional button on the announcement */
   announcementLink?: string
   donationUrl?: string
+  /** text on the donate button (default "Donate") */
+  donationLabel?: string
+  /** optional line shown above the button */
+  donationNote?: string
   shareUrl?: string
   extraDuas?: Dua[]
   extraAyahs?: Ayah[]

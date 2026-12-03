@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { LevelCard } from '../components/Rewards'
+import { WeeklyRecap } from '../components/TodayExtras'
 import { Skeleton } from '../components/ui'
 import { useApp } from '../lib/app'
 import { useT } from '../lib/i18n'
@@ -59,6 +60,7 @@ export function Progress() {
       </div>
 
       <div className="dsk-side stack dsk-side-pad">
+      <WeeklyRecap user={user} now={new Date()} force />
       <div className="card">
         <h3>{t('qada')}</h3>
         <p className="faint" style={{ marginTop: 4 }}>{t('qadaHint')}</p>
@@ -66,6 +68,14 @@ export function Progress() {
           <button className="icon-btn" aria-label="-1" onClick={() => store.updateProfile(user.uid, { qada: Math.max(0, qada - 1) })}>−</button>
           <div className="center"><div style={{ fontSize: 40, fontWeight: 800 }}>{qada}</div></div>
           <button className="icon-btn" aria-label="+1" onClick={() => store.updateProfile(user.uid, { qada: qada + 1 })}>+</button>
+        </div>
+        <div className="qada-plan">
+          <b>Repayment plan</b>
+          <p className="faint" style={{ fontSize: 12.5 }}>A small tick appears under each prayer on Today. Tap it when you make up a qada.</p>
+          <div className="seg" style={{ marginTop: 8 }}>
+            {[0, 1, 2].map((n) => <button key={n} className={(user.qadaPace || 0) === n ? 'on' : ''} onClick={() => store.updateProfile(user.uid, { qadaPace: n })}>{n === 0 ? 'Off' : `${n} after each prayer`}</button>)}
+          </div>
+          {qada > 0 && (user.qadaPace || 0) > 0 && <p className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>At this pace you’ll finish in about <b>{Math.ceil(qada / ((user.qadaPace || 1) * 5))}</b> days, in sha Allah.</p>}
         </div>
       </div>
       </div>

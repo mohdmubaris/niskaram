@@ -4,11 +4,14 @@ import { RAKAH, SALAH_STEPS, WUDU_STEPS } from '../data/guide'
 import { useApp } from '../lib/app'
 import { useT } from '../lib/i18n'
 import type { Prayer } from '../lib/prayer'
+import { AdhkarFlow } from '../components/AdhkarFlow'
+import { MOODS, type Mood } from '../data/adhkar'
+import { haptic } from '../lib/haptics'
 
 export function Duas() {
   const t = useT()
   const { content } = useApp()
-  const [tab, setTab] = useState<'duas' | 'guide' | 'wudu'>('duas')
+  const [tab, setTab] = useState<'feel' | 'duas' | 'guide' | 'wudu'>('feel')
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<string>('All')
   const [favs, setFavs] = useState<string[]>(() => JSON.parse(localStorage.getItem('nk.favs') || '[]'))
@@ -26,10 +29,13 @@ export function Duas() {
     <div className="page stack">
       <div className="page-head"><h1>{t('duas')}</h1></div>
       <div className="seg">
+        <button className={tab === 'feel' ? 'on' : ''} onClick={() => setTab('feel')}>How I feel</button>
         <button className={tab === 'duas' ? 'on' : ''} onClick={() => setTab('duas')}>{t('duas')}</button>
         <button className={tab === 'guide' ? 'on' : ''} onClick={() => setTab('guide')}>{t('guide')}</button>
         <button className={tab === 'wudu' ? 'on' : ''} onClick={() => setTab('wudu')}>{t('wudu')}</button>
       </div>
+
+      {tab === 'feel' && <MoodReset />}
 
       {tab === 'duas' && (
         <>
@@ -67,6 +73,43 @@ export function Duas() {
       )}
 
       {tab === 'wudu' && WUDU_STEPS.map((s, i) => <Step key={i} n={i + 1} title={s.t} body={s.d} />)}
+    </div>
+  )
+}
+
+/** "How do I feel right now?" → one verse, one dua, one short dhikr: a 1-minute spiritual reset. */
+function MoodReset() {
+  const [mood, setMood] = useState<Mood | null>(null)
+  const [flow, setFlow] = useState(false)
+  return (
+    <div className="stack">
+      <p className="muted">Tap how you feel right now. You’ll get one verse, one dua and one short dhikr.</p>
+      <div className="mood-grid">
+        {MOODS.map((m, i) => (
+          <button key={m.id} className={`mood ${mood?.id === m.id ? 'on' : ''}`} style={{ ['--i' as string]: i }} onClick={() => { setMood(m); haptic.tick() }}>
+            <span>{m.icon}</span>{m.label}
+          </button>
+        ))}
+      </div>
+      {mood && (
+        <div className="stack mood-steps" key={mood.id}>
+          <div className="card mood-step"><span className="mood-n">1</span><div className="grow"><small>A verse for you</small><p className="arabic" style={{ fontSize: 24 }}>{mood.verse.ar}</p><p className="muted">{mood.verse.en}</p><span className="chip green" style={{ marginTop: 6 }}>{mood.verse.ref}</span></div></div>
+          <div className="card mood-step"><span className="mood-n">2</span><div className="grow"><small>Make this dua</small><p className="arabic" style={{ fontSize: 24 }}>{mood.dua.ar}</p><p className="muted">{mood.dua.en}</p><span className="chip green" style={{ marginTop: 6 }}>{mood.dua.ref}</span></div></div>
+          <div className="card mood-step"><span className="mood-n">3</span><div className="grow"><small>Dhikr × {mood.dhikr.count}</small><p className="arabic" style={{ fontSize: 24 }}>{mood.dhikr.ar}</p><p className="muted">{mood.dhikr.en}</p></div></div>
+          <button className="btn accent" onClick={() => setFlow(true)}>Start the 1-minute reset</button>
+        </div>
+      )}
+      {mood && flow && (
+        <AdhkarFlow
+          title={`${mood.icon} ${mood.label}`} subtitle="Verse · dua · dhikr"
+          items={[
+            { id: 'v', ar: mood.verse.ar, en: mood.verse.en, count: 1, ref: mood.verse.ref },
+            { id: 'd', ar: mood.dua.ar, en: mood.dua.en, count: 1, ref: mood.dua.ref },
+            mood.dhikr,
+          ]}
+          onClose={() => setFlow(false)}
+        />
+      )}
     </div>
   )
 }

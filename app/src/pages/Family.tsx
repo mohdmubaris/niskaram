@@ -8,6 +8,7 @@ import { dayKey, fmtCountdown, fmtTime, getTimes, nextPrayer, PRAYERS, type Pray
 import { countDone, store } from '../lib/store'
 import { replyText } from './NudgeInbox'
 import { FamilyChallenge } from '../components/Rewards'
+import { FamilyGarden } from '../components/FamilyGarden'
 import { FAMILY_SETTINGS } from '../lib/rewards'
 import { RELATIONS, relationById, relationLabel, roleForRelation, roleOrder, type Relation } from '../lib/relations'
 import { NudgeComposer, VoiceNote } from '../components/NudgeComposer'
@@ -268,6 +269,8 @@ export function FamilyPage() {
         )
       })}
       {user.uid === fam.ownerUid && <p className="faint center" style={{ fontSize: 12 }}>Tap a role (✎) to set who is the father, mother, son, daughter…</p>}
+
+      <FamilyGarden members={members} />
 
       <div className="fam-extras stack">
       <FamilyChallenge members={members} me={user} />
