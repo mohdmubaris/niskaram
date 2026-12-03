@@ -1,5 +1,6 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app'
-import { getAuth, type Auth } from 'firebase/auth'
+import { Capacitor } from '@capacitor/core'
+import { browserLocalPersistence, getAuth, indexedDBLocalPersistence, initializeAuth, type Auth } from 'firebase/auth'
 import { getFirestore, type Firestore } from 'firebase/firestore'
 
 const env = import.meta.env
@@ -21,6 +22,10 @@ export let fdb: Firestore | null = null
 
 if (cloudEnabled) {
   app = initializeApp(config)
-  auth = getAuth(app)
+  // In the iPhone/Android app, getAuth() can hang forever inside the app's web view
+  // (it waits for a web sign-in helper that never loads), so set Auth up directly there.
+  auth = Capacitor.isNativePlatform()
+    ? initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] })
+    : getAuth(app)
   fdb = getFirestore(app)
 }
