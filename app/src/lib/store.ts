@@ -121,7 +121,7 @@ export const store = {
 
   async signUp(name: string, email: string, password: string, remember: boolean) {
     if (cloudEnabled && auth && fdb) {
-      await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence)
+      if (!Capacitor.isNativePlatform()) await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence)
       const cred = await createUserWithEmailAndPassword(auth, email, password)
       await fbUpdateProfile(cred.user, { displayName: name })
       await setDoc(doc(fdb, 'users', cred.user.uid), { uid: cred.user.uid, name, email, role: 'adult', avatar: randomAvatar(), familyId: null, streak: 0, qada: 0, createdAt: Date.now() } satisfies Profile)
@@ -141,7 +141,7 @@ export const store = {
 
   async signIn(email: string, password: string, remember: boolean) {
     if (cloudEnabled && auth) {
-      await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence)
+      if (!Capacitor.isNativePlatform()) await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence)
       await signInWithEmailAndPassword(auth, email, password)
       return
     }
