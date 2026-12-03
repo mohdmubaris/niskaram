@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wqu_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical" android:padding="16dp" android:background="@drawable/widget_bg">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="AYAH OF THE DAY" android:textColor="#CCFFFFFF" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.08" />
+    <TextView android:id="@+id/wqu_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+        android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="italic" android:maxLines="4" android:ellipsize="end" />
+    <TextView android:id="@+id/wqu_ref" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+        android:textColor="#CFE9FF" android:textSize="12sp" android:textStyle="bold" />
+    <TextView android:id="@+id/wqu_shukr" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+        android:textColor="#E6FFFFFF" android:textSize="12sp" android:maxLines="2" android:ellipsize="end" />
+</LinearLayout>

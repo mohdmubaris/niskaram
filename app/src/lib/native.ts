@@ -1,19 +1,37 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { Preferences } from '@capacitor/preferences'
-import { getTimes, PRAYERS, type Place, type PrayerSettings } from './prayer'
+import { dayKey, getTimes, hijriDate, PRAYERS, qiblaDirection, type Place, type Prayer, type PrayerSettings } from './prayer'
 import { translate, type Lang } from './i18n'
-import { AYAHS } from '../data/duas'
+import { ayahForToday } from '../data/duas'
+import { CHECK_QUOTES, MORNING_MESSAGES, pickForDay, SHUKR_MESSAGES } from '../data/shukr'
+import type { AppInfo, DayLog } from './types'
+import type { Weather } from './weather'
+import { APP_NAME } from './brand'
 
-/** Our own small Android plugin (see android/app/src/main/java/.../NiskaramNativePlugin.kt). */
-interface NiskaramNative {
-  updateWidget(): Promise<void>
-  hasUsageAccess(): Promise<{ granted: boolean }>
-  openUsageAccessSettings(): Promise<void>
-  startLock(o: { until: number; reason: string }): Promise<void>
-  stopLock(): Promise<void>
+export interface LockRules {
+  enabled: boolean
+  blocked: string[]
+  manualUntil: number
+  unlockUntil: number
+  windows: { start: number; end: number; key: string }[]
+  done: string[]
+  reason: string
 }
-export const Native = registerPlugin<NiskaramNative>('NiskaramNative')
+
+/** Our own Android plugin (android/app/src/main/java/app/niskaram/NiskaramNativePlugin.java). */
+interface NativeApi {
+  updateWidget(): Promise<void>
+  permissions(): Promise<{ usage: boolean; overlay: boolean }>
+  openUsageAccessSettings(): Promise<void>
+  openOverlaySettings(): Promise<void>
+  installedApps(): Promise<{ apps: AppInfo[] }>
+  setRules(r: LockRules): Promise<void>
+  takePushAction(): Promise<{ action?: PushAction }>
+  addListener(ev: 'pushAction', cb: () => void): Promise<{ remove: () => void }>
+}
+export interface PushAction { action: string; kind: string; fid: string; id: string; at: number }
+export const Native = registerPlugin<NativeApi>('NiskaramNative')
 export const platform = Capacitor.getPlatform() // 'web' | 'android' | 'ios'
 
 export async function notificationPermission(): Promise<boolean> {
@@ -33,26 +51,89 @@ export async function requestNotifications(): Promise<boolean> {
   }
 }
 
-/** Schedules the next 3 days of prayer reminders (before + at adhan). Re-run on every app open. */
-export async function schedulePrayerNotifications(place: Place, s: PrayerSettings, lang: Lang, beforeMin: number) {
+let actionsReady = false
+async function ensureActions() {
+  if (actionsReady || platform === 'web') return
+  actionsReady = true
+  await LocalNotifications.registerActionTypes({ types: [{ id: 'PRAYER_CHECK', actions: [
+    { id: 'prayed', title: '✅ Yes, I prayed', foreground: false },
+    { id: 'later', title: '🕌 Going to pray now', foreground: false },
+    { id: 'missed', title: 'I missed it', foreground: false },
+  ] }] })
+}
+
+/** One id per calendar day and prayer, so a check-in can be cancelled once the prayer is logged. */
+const checkId = (date: Date, i: number) => 9000 + date.getDate() * 10 + i
+
+export async function cancelPrayerCheck(p: Prayer, date = new Date()) {
+  if (platform === 'web') return
+  try { await LocalNotifications.cancel({ notifications: [{ id: checkId(date, PRAYERS.indexOf(p)) }, { id: 8900 + PRAYERS.indexOf(p) }] }) } catch { /* ignore */ }
+}
+
+/** "Going to pray now": a follow-up nudge in a few minutes. */
+export async function snoozePrayer(p: Prayer, name: string, min: number) {
+  if (platform === 'web') return
+  try {
+    await ensureActions()
+    await LocalNotifications.schedule({ notifications: [{
+      id: 8900 + PRAYERS.indexOf(p), channelId: 'check', actionTypeId: 'PRAYER_CHECK',
+      title: `Did you pray ${name}? 🤲`, body: pickForDay(CHECK_QUOTES, 3),
+      extra: { kind: 'check', prayer: p, day: dayKey(new Date()) },
+      schedule: { at: new Date(Date.now() + min * 60000), allowWhileIdle: true },
+    }] })
+  } catch { /* ignore */ }
+}
+
+let channelsReady = false
+/** Android channels: high importance + public visibility so reminders show on the lock screen. */
+async function ensureChannels() {
+  if (channelsReady || platform !== 'android') return
+  channelsReady = true
+  const base = { visibility: 1 as const, vibration: true, lights: true, lightColor: '#22A56C' }
+  await LocalNotifications.createChannel({ id: 'adhan', name: 'Prayer times (adhan)', description: 'At the start of each prayer', importance: 5, ...base })
+  await LocalNotifications.createChannel({ id: 'before', name: 'Before prayer', description: 'A few minutes before each prayer', importance: 4, ...base })
+  await LocalNotifications.createChannel({ id: 'check', name: 'Have you prayed?', description: 'A gentle check-in after each prayer time', importance: 5, ...base })
+  await LocalNotifications.createChannel({ id: 'shukr', name: 'Shukr & daily reminders', description: 'Gratitude and morning reminders', importance: 3, ...base })
+}
+
+export interface ReminderPrefs { beforeMin: number; checkAfterMin: number; logged?: DayLog; shukrOn: boolean; shukrTime: string; morningOn: boolean }
+
+/** Schedules the next 3 days: before-prayer + adhan reminders, evening shukr, and a morning reminder. Re-run on every app open. */
+export async function scheduleNotifications(place: Place, s: PrayerSettings, lang: Lang, r: ReminderPrefs) {
   if (!(await notificationPermission())) return
   try {
+    await ensureChannels()
+    await ensureActions()
     const pending = await LocalNotifications.getPending()
     if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) })
-    const list: { id: number; title: string; body: string; schedule: { at: Date; allowWhileIdle: boolean } }[] = []
+    type N = { id: number; title: string; body: string; channelId?: string; actionTypeId?: string; extra?: Record<string, string>; schedule: { at: Date; allowWhileIdle: boolean } }
+    const list: N[] = []
     const now = Date.now()
+    const add = (n: N) => { if (n.schedule.at.getTime() > now) list.push(n) }
     for (let d = 0; d < 3; d++) {
       const date = new Date(); date.setDate(date.getDate() + d)
       const t = getTimes(place, s, date)
       PRAYERS.forEach((p, i) => {
         const at = t.times[p]
         const name = translate(lang, p)
-        if (beforeMin > 0) {
-          const pre = new Date(at.getTime() - beforeMin * 60000)
-          if (pre.getTime() > now) list.push({ id: d * 100 + i * 2 + 1, title: `${name} in ${beforeMin} min`, body: 'Prepare for salah. Make wudu 🤲', schedule: { at: pre, allowWhileIdle: true } })
-        }
-        if (at.getTime() > now) list.push({ id: d * 100 + i * 2 + 2, title: `It's time for ${name}`, body: 'Hayya ‘ala-s-salah. Come to prayer 🕌', schedule: { at, allowWhileIdle: true } })
+        if (r.beforeMin > 0) add({ id: d * 100 + i * 2 + 1, channelId: 'before', title: `${name} in ${r.beforeMin} min`, body: 'Time to make wudu and get ready 🤲', schedule: { at: new Date(at.getTime() - r.beforeMin * 60000), allowWhileIdle: true } })
+        if (r.checkAfterMin > 0 && !(d === 0 && r.logged?.[p])) add({
+          id: checkId(date, i), channelId: 'check', actionTypeId: 'PRAYER_CHECK',
+          title: `Have you prayed ${name}? 🤲`, body: pickForDay(CHECK_QUOTES, d * 5 + i),
+          extra: { kind: 'check', prayer: p, day: dayKey(date) },
+          schedule: { at: new Date(at.getTime() + r.checkAfterMin * 60000), allowWhileIdle: true },
+        })
+        add({ id: d * 100 + i * 2 + 2, channelId: 'adhan', title: `It’s time for ${name} 🕌`, body: 'Hayya ‘ala-s-salah. Come to prayer.', schedule: { at, allowWhileIdle: true } })
       })
+      if (r.shukrOn) {
+        const [hh, mm] = r.shukrTime.split(':').map(Number)
+        const at = new Date(date); at.setHours(hh, mm, 0, 0)
+        add({ id: d * 100 + 50, channelId: 'shukr', title: 'A moment of shukr 💚', body: pickForDay(SHUKR_MESSAGES, d), schedule: { at, allowWhileIdle: true } })
+      }
+      if (r.morningOn) {
+        const at = new Date(t.sunrise.getTime() + 20 * 60000)
+        add({ id: d * 100 + 51, channelId: 'shukr', title: 'Good morning ☀️', body: pickForDay(MORNING_MESSAGES, d), schedule: { at, allowWhileIdle: true } })
+      }
     }
     await LocalNotifications.schedule({ notifications: list })
   } catch (e) {
@@ -60,20 +141,26 @@ export async function schedulePrayerNotifications(place: Place, s: PrayerSetting
   }
 }
 
-/** Data for the home-screen widget (Android reads it from SharedPreferences). */
-export async function pushWidgetData(place: Place, s: PrayerSettings, lang: Lang, done: number) {
+/** Data for all home-screen widgets (Android reads it from SharedPreferences "CapacitorStorage"). */
+export async function pushWidgetData(place: Place, s: PrayerSettings, lang: Lang, log: DayLog, weather: Weather | null) {
   if (platform === 'web') return
   const t = getTimes(place, s)
-  const day = Math.floor(Date.now() / 86400000)
-  const ayah = AYAHS[day % AYAHS.length]
+  const ayah = ayahForToday()
   const data = {
+    app: APP_NAME,
     city: place.city || '',
-    times: PRAYERS.map((p) => ({ key: p, name: translate(lang, p), at: t.times[p].getTime() })),
-    done,
+    country: place.country || '',
+    hijri: hijriDate(new Date(), lang),
+    times: PRAYERS.map((p) => ({ key: p, name: translate(lang, p), at: t.times[p].getTime(), done: !!log[p as Prayer] && log[p as Prayer] !== 'missed' })),
+    sunrise: t.sunrise.getTime(),
+    done: PRAYERS.filter((p) => log[p] && log[p] !== 'missed').length,
+    qibla: Math.round(qiblaDirection(place)),
+    weather: weather ? { temp: weather.temp, icon: weather.icon, label: weather.label } : null,
     ayah: ayah.meaning,
     ayahRef: ayah.ref,
+    shukr: pickForDay(SHUKR_MESSAGES),
     updated: Date.now(),
   }
   await Preferences.set({ key: 'widget', value: JSON.stringify(data) })
-  if (platform === 'android') { try { await Native.updateWidget() } catch { /* plugin missing in older build */ } }
+  if (platform === 'android') { try { await Native.updateWidget() } catch { /* older build */ } }
 }

@@ -41,7 +41,7 @@ export function Duas() {
             <div key={d.id} className="card" style={{ animation: 'rise .45s both', animationDelay: `${Math.min(i, 8) * 50}ms` }}>
               <div className="row between">
                 <div><h3>{d.title}</h3><span className="faint">{d.category}</span></div>
-                <button onClick={() => toggleFav(d.id)} aria-label="favourite" style={{ fontSize: 22, color: favs.includes(d.id) ? 'var(--gold)' : 'var(--text-3)' }}>{favs.includes(d.id) ? '★' : '☆'}</button>
+                <button onClick={() => toggleFav(d.id)} aria-label="favourite" style={{ fontSize: 22, color: favs.includes(d.id) ? 'var(--accent-strong)' : 'var(--text-3)' }}>{favs.includes(d.id) ? '★' : '☆'}</button>
               </div>
               <p className="arabic" style={{ fontSize: 24, marginTop: 10 }}>{d.arabic}</p>
               <p style={{ fontStyle: 'italic', color: 'var(--green-700)', marginTop: 6, fontSize: 14 }}>{d.translit}</p>

@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Niskaram uses your location to calculate prayer times and the Qibla direction.</string>
+	<string>SalahMate uses your location to calculate prayer times and the Qibla direction.</string>
 	<key>NSMotionUsageDescription</key>
-	<string>Niskaram uses the compass to point you to the Qibla.</string>
+	<string>SalahMate uses the compass to point you to the Qibla.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Niskaram</string>
+        <string>SalahMate</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

@@ -10,7 +10,7 @@ function createWindow() {
     minWidth: 380,
     minHeight: 640,
     backgroundColor: '#063d27',
-    title: 'Niskaram',
+    title: 'SalahMate',
     icon: path.join(__dirname, 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true },

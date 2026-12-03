@@ -1,9 +1,9 @@
 {
   "name": "niskaram-desktop",
-  "productName": "Niskaram",
+  "productName": "SalahMate",
   "version": "0.1.0",
-  "description": "Niskaram - free family salah tracker",
-  "author": "Niskaram",
+  "description": "SalahMate - free family salah tracker",
+  "author": "SalahMate",
   "main": "main.cjs",
   "private": true,
   "scripts": {
@@ -15,7 +15,7 @@
   },
   "build": {
     "appId": "app.niskaram.desktop",
-    "productName": "Niskaram",
+    "productName": "SalahMate",
     "directories": {
       "output": "release"
     },
@@ -45,10 +45,10 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "Niskaram-Setup-${version}.exe"
+      "artifactName": "SalahMate-Setup-${version}.exe"
     },
     "portable": {
-      "artifactName": "Niskaram-Portable-${version}.exe"
+      "artifactName": "SalahMate-Portable-${version}.exe"
     },
     "mac": {
       "target": [
@@ -61,7 +61,7 @@
       ],
       "category": "public.app-category.lifestyle",
       "identity": null,
-      "artifactName": "Niskaram-${version}-mac.dmg"
+      "artifactName": "SalahMate-${version}-mac.dmg"
     },
     "linux": {
       "target": [

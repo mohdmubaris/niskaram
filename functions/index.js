@@ -1,0 +1,95 @@
+// SalahMate server: sends family push notifications (reminders, answers, unlock requests).
+// Deploy with: npx firebase-tools deploy --only functions   (needs the Blaze plan)
+const { onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore')
+const { setGlobalOptions } = require('firebase-functions/v2')
+const { initializeApp } = require('firebase-admin/app')
+const { getFirestore } = require('firebase-admin/firestore')
+const { getMessaging } = require('firebase-admin/messaging')
+
+initializeApp()
+const db = getFirestore()
+setGlobalOptions({ region: 'asia-south1', maxInstances: 5 })
+
+const REPLY = { prayed: '✅ Already prayed', going: '🕌 Going to pray now', dua: '🤲 JazakAllah, make dua for me' }
+
+/** Send a data message to every device of the given users. Removes dead tokens. */
+async function push(uids, data) {
+  const unique = [...new Set(uids.filter(Boolean))]
+  for (const uid of unique) {
+    const snap = await db.collection('users').doc(uid).collection('tokens').get()
+    const tokens = snap.docs.map((d) => d.id)
+    if (!tokens.length) continue
+    const res = await getMessaging().sendEachForMulticast({
+      tokens,
+      data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v ?? '')])),
+      android: { priority: 'high', ttl: 6 * 3600 * 1000 },
+    })
+    await Promise.all(res.responses.map((r, i) => {
+      const code = r.error && r.error.code
+      if (code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-argument') {
+        return snap.docs[i].ref.delete()
+      }
+      return null
+    }))
+  }
+}
+
+async function family(fid) {
+  const f = await db.collection('families').doc(fid).get()
+  if (!f.exists) return { members: [], people: [] }
+  const members = f.data().members || []
+  const people = await Promise.all(members.map(async (uid) => {
+    const u = await db.collection('users').doc(uid).get()
+    return { uid, ...(u.data() || {}) }
+  }))
+  return { members, people }
+}
+
+// A family member sent a kind reminder → the person reminded gets it with answer buttons.
+exports.onNudge = onDocumentCreated('families/{fid}/nudges/{id}', async (e) => {
+  const n = e.data.data()
+  await push([n.to], { kind: 'nudge', fid: e.params.fid, id: e.params.id, title: `💌 ${n.fromName}`, body: n.text })
+})
+
+// They answered → the sender hears back.
+exports.onNudgeReply = onDocumentUpdated('families/{fid}/nudges/{id}', async (e) => {
+  const before = e.data.before.data(), n = e.data.after.data()
+  if (before.reply || !n.reply) return
+  const u = await db.collection('users').doc(n.to).get()
+  const name = (u.data() && u.data().name) || 'Your family'
+  await push([n.from], { kind: 'info', fid: e.params.fid, id: e.params.id, title: `${name} answered`, body: REPLY[n.reply] || n.reply })
+})
+
+// A child asks for a few minutes → parents get Allow / Not now buttons.
+exports.onUnlockRequest = onDocumentCreated('families/{fid}/requests/{id}', async (e) => {
+  const r = e.data.data()
+  const { people } = await family(e.params.fid)
+  const parents = people.filter((p) => p.uid !== r.childUid && p.role !== 'child').map((p) => p.uid)
+  await push(parents, {
+    kind: 'request', fid: e.params.fid, id: e.params.id,
+    title: `🙏 ${r.childName} asks for ${r.minutes} minutes`, body: r.note || 'Tap Allow to unlock their apps for a while.',
+  })
+})
+
+// A parent decided → the child is told.
+exports.onUnlockDecision = onDocumentUpdated('families/{fid}/requests/{id}', async (e) => {
+  const before = e.data.before.data(), r = e.data.after.data()
+  if (before.status !== 'pending' || r.status === 'pending') return
+  await push([r.childUid], {
+    kind: 'info', fid: e.params.fid, id: e.params.id,
+    title: r.status === 'approved' ? `✅ ${r.minutes} minutes allowed` : '✋ Not right now',
+    body: r.status === 'approved' ? 'Enjoy, and don’t forget your next salah 🤍' : 'Pray first, then ask again 🤲',
+  })
+})
+
+// A child logged a prayer → parents see it straight away.
+exports.onActivity = onDocumentCreated('families/{fid}/activity/{id}', async (e) => {
+  const a = e.data.data()
+  const { people } = await family(e.params.fid)
+  const me = people.find((p) => p.uid === a.uid)
+  if (!me || me.role !== 'child') return
+  const parents = people.filter((p) => p.uid !== a.uid && p.role !== 'child').map((p) => p.uid)
+  const name = a.prayer ? a.prayer[0].toUpperCase() + a.prayer.slice(1) : 'salah'
+  const verb = a.status === 'missed' ? 'missed' : a.status === 'jamaah' ? 'prayed in jamaah:' : 'prayed'
+  await push(parents, { kind: 'info', fid: e.params.fid, id: e.params.id, title: `${a.status === 'missed' ? '💭' : '✅'} ${a.name}`, body: `${verb} ${name}` })
+})

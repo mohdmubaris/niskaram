@@ -1,8 +1,12 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Niskaram</string>
-    <string name="title_activity_main">Niskaram</string>
+    <string name="app_name">SalahMate</string>
+    <string name="title_activity_main">SalahMate</string>
     <string name="package_name">app.niskaram</string>
     <string name="custom_url_scheme">app.niskaram</string>
-    <string name="widget_desc">Next prayer and today\'s salah progress</string>
+    <string name="widget_desc">Today: next prayer countdown, progress and the ayah of the day</string>
+    <string name="widget_next_desc">Next prayer and adhan time with a live countdown</string>
+    <string name="widget_times_desc">All prayer times with your location and weather</string>
+    <string name="widget_qibla_desc">Qibla direction for your location</string>
+    <string name="widget_quote_desc">Ayah of the day and a gratitude reminder</string>
 </resources>

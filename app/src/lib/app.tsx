@@ -6,19 +6,38 @@ import { store } from './store'
 import type { AppContent, Profile } from './types'
 
 type Theme = 'system' | 'light' | 'dark'
+export type Accent = 'sky' | 'teal' | 'lavender' | 'rose' | 'coral' | 'sand'
+export const ACCENTS: { id: Accent; color: string; label: string }[] = [
+  { id: 'sky', color: '#3b9be0', label: 'Sky' },
+  { id: 'teal', color: '#14a89c', label: 'Teal' },
+  { id: 'lavender', color: '#7c66e8', label: 'Lavender' },
+  { id: 'rose', color: '#e0607f', label: 'Rose' },
+  { id: 'coral', color: '#f2704a', label: 'Coral' },
+  { id: 'sand', color: '#c9952c', label: 'Sand' },
+]
 interface Prefs extends PrayerSettings {
   lang: Lang
   theme: Theme
+  accent: Accent
   reminderMin: number
+  checkAfterMin: number
+  shukrOn: boolean
+  shukrTime: string
+  morningOn: boolean
   onboarded: boolean
 }
 
 const DEFAULT_PREFS: Prefs = {
   lang: (navigator.language || 'en').startsWith('ar') ? 'ar' : (navigator.language || '').startsWith('ml') ? 'ml' : 'en',
   theme: 'system',
+  accent: 'sky',
+  shukrOn: true,
+  shukrTime: '21:00',
+  morningOn: true,
   method: 'auto',
   madhab: 'auto',
   reminderMin: 10,
+  checkAfterMin: 20,
   onboarded: false,
 }
 
@@ -59,6 +78,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement
     root.lang = prefs.lang
     root.dir = prefs.lang === 'ar' ? 'rtl' : 'ltr'
+    root.dataset.accent = prefs.accent
     const apply = () => {
       const dark = prefs.theme === 'dark' || (prefs.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
       root.dataset.theme = dark ? 'dark' : 'light'
@@ -67,7 +87,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const mq = matchMedia('(prefers-color-scheme: dark)')
     mq.addEventListener('change', apply)
     return () => mq.removeEventListener('change', apply)
-  }, [prefs.lang, prefs.theme])
+  }, [prefs.lang, prefs.theme, prefs.accent])
 
   const value = useMemo<Ctx>(() => ({
     user, authReady, prefs, place, content, isAdmin,

@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Confetti, HomeSkeleton, Icon, PRAYER_EMOJI, Ring, Sheet } from '../components/ui'
+import { Link } from 'react-router-dom'
+import { Confetti, HomeSkeleton, Icon, PRAYER_EMOJI, Ring, Sheet, toast } from '../components/ui'
 import { ayahForToday } from '../data/duas'
 import { useApp } from '../lib/app'
 import { useLang, useT } from '../lib/i18n'
-import { pushWidgetData, schedulePrayerNotifications } from '../lib/native'
-import { dayKey, fmtCountdown, fmtTime, getTimes, hijriDate, nextPrayer, PRAYERS, type Prayer } from '../lib/prayer'
+import { cancelPrayerCheck, pushWidgetData, scheduleNotifications } from '../lib/native'
+import { dayKey, fmtClock, fmtCountdown, fmtTime, getTimes, hijriDate, nextPrayer, PRAYERS, type DayTimes, type Prayer } from '../lib/prayer'
 import { countDone, store } from '../lib/store'
 import type { DayLog, Status } from '../lib/types'
+import { getWeather, type Weather } from '../lib/weather'
 import { LocationPicker } from './Onboarding'
 
 const STATUSES: { s: Status; icon: string }[] = [
@@ -22,6 +24,40 @@ export function useNow(ms = 1000) {
   return now
 }
 
+/** Sun path from Fajr to Isha with the five prayers as stops and "now" as a glowing dot. */
+function DayArc({ times, now }: { times: DayTimes; now: Date }) {
+  const start = times.times.fajr.getTime(), end = times.times.isha.getTime()
+  const pos = (t: number) => Math.min(1, Math.max(0, (t - start) / (end - start)))
+  const pt = (f: number) => {
+    const a = Math.PI * (1 - f)
+    return { x: 150 + 130 * Math.cos(a), y: 120 - 95 * Math.sin(a) }
+  }
+  const nowF = pos(now.getTime())
+  const n = pt(nowF)
+  return (
+    <svg viewBox="0 0 300 132" className="day-arc" aria-hidden>
+      <defs>
+        <linearGradient id="arcg" x1="0" x2="1">
+          <stop offset="0" stopColor="rgba(255,255,255,.25)" />
+          <stop offset={nowF} stopColor="var(--accent)" />
+          <stop offset={Math.min(1, nowF + 0.001)} stopColor="rgba(255,255,255,.18)" />
+        </linearGradient>
+      </defs>
+      <path d="M20 120 A130 95 0 0 1 280 120" fill="none" stroke="url(#arcg)" strokeWidth="3" strokeDasharray="2 6" strokeLinecap="round" />
+      {PRAYERS.map((p) => {
+        const c = pt(pos(times.times[p].getTime()))
+        return <circle key={p} cx={c.x} cy={c.y} r="4" fill={times.times[p] <= now ? 'var(--accent)' : 'rgba(255,255,255,.45)'} />
+      })}
+      <circle cx={n.x} cy={n.y} r="9" fill="var(--accent)" className="sun-dot" />
+    </svg>
+  )
+}
+
+function WeatherChip({ w }: { w: Weather | null }) {
+  if (!w) return null
+  return <span className="chip glass" title={w.label}>{w.icon} {w.temp}°</span>
+}
+
 export function Home() {
   const t = useT()
   const { lang } = useLang()
@@ -30,10 +66,13 @@ export function Home() {
   const [log, setLog] = useState<DayLog | null>(null)
   const [pick, setPick] = useState<Prayer | null>(null)
   const [party, setParty] = useState(0)
+  const [weather, setWeather] = useState<Weather | null>(null)
+  const [shukr, setShukr] = useState('')
   const key = dayKey(now)
   const prevDone = useRef<number | null>(null)
 
   useEffect(() => (user ? store.watchDay(user.uid, key, setLog) : undefined), [user?.uid, key]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (place) getWeather(place).then(setWeather) }, [place])
 
   const times = useMemo(() => (place ? getTimes(place, prefs, now) : null), [place, prefs.method, prefs.madhab, key]) // eslint-disable-line react-hooks/exhaustive-deps
   const np = place ? nextPrayer(place, prefs, now) : null
@@ -46,9 +85,9 @@ export function Home() {
 
   useEffect(() => {
     if (!place) return
-    schedulePrayerNotifications(place, prefs, lang, prefs.reminderMin)
-  }, [place, prefs.method, prefs.madhab, prefs.reminderMin, lang]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (place) pushWidgetData(place, prefs, lang, done) }, [place, done, lang]) // eslint-disable-line react-hooks/exhaustive-deps
+    scheduleNotifications(place, prefs, lang, { beforeMin: prefs.reminderMin, checkAfterMin: prefs.checkAfterMin, logged: log || undefined, shukrOn: prefs.shukrOn, shukrTime: prefs.shukrTime, morningOn: prefs.morningOn })
+  }, [place, prefs.method, prefs.madhab, prefs.reminderMin, prefs.checkAfterMin, prefs.shukrOn, prefs.shukrTime, prefs.morningOn, lang, log === null]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (place && log) pushWidgetData(place, prefs, lang, log, weather) }, [place, done, lang, weather]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const ayah = ayahForToday(content.extraAyahs)
   const hour = now.getHours()
@@ -67,16 +106,24 @@ export function Home() {
 
   const set = async (p: Prayer, s: Status | null) => {
     setPick(null)
-    if ('vibrate' in navigator) navigator.vibrate?.(15)
-    await store.setStatus(user.uid, key, p, s)
+    navigator.vibrate?.(15)
+    if (s) cancelPrayerCheck(p)
+    await store.setStatus(user.uid, key, p, s, user)
   }
+  const saveShukr = async () => {
+    if (!shukr.trim()) return
+    await store.addShukr(user.uid, key, shukr.trim())
+    setShukr(''); toast('Alhamdulillah 💚')
+  }
+  const left = np.at.getTime() - now.getTime()
+  const nextIsToday = np.at.toDateString() === now.toDateString()
 
   return (
     <div className="page stack">
       <div className="row between">
-        <div>
+        <div className="grow">
           <p className="faint" style={{ fontWeight: 600 }}>{hijriDate(now, lang)}</p>
-          <h1>{greet}, {user.name.split(' ')[0]} {user.avatar}</h1>
+          <h1 className="greet">{greet}, {user.name.split(' ')[0]} <span className="wave">{user.avatar}</span></h1>
         </div>
         {user.streak ? <div className="chip" title={t('streak')}>🔥 {user.streak}</div> : null}
       </div>
@@ -85,36 +132,38 @@ export function Home() {
         <div className="card soft tight row"><span style={{ fontSize: 22 }}>📣</span><p className="grow" style={{ fontSize: 14 }}>{content.announcement}</p></div>
       )}
 
-      <div className="hero">
+      <div className="hero hero-next">
         <div className="row between" style={{ alignItems: 'flex-start' }}>
-          <div className="grow">
-            <div className="chip glass"><span className="live-dot" /> {t('nextPrayer')}</div>
-            <div style={{ fontSize: 40, fontWeight: 800, marginTop: 10, letterSpacing: '-0.02em' }}>{t(np.next)}</div>
-            <div style={{ fontSize: 18, opacity: 0.95, fontVariantNumeric: 'tabular-nums' }}>{fmtTime(np.at, lang)} · {t('in')} {fmtCountdown(np.at.getTime() - now.getTime())}</div>
-            <div className="row" style={{ gap: 6, marginTop: 12, opacity: 0.9, fontSize: 13 }}><Icon.pin /> {place.city || `${place.lat.toFixed(2)}, ${place.lng.toFixed(2)}`}{place.country ? `, ${place.country}` : ''}</div>
+          <div className="row" style={{ gap: 6, opacity: 0.92, fontSize: 13, flexWrap: 'wrap' }}>
+            <Icon.pin /> {place.city || `${place.lat.toFixed(2)}, ${place.lng.toFixed(2)}`}
+            <WeatherChip w={weather} />
           </div>
           <Ring value={done} max={5} label={t('ofFive')} />
         </div>
+        <DayArc times={times} now={now} />
+        <div className="next-block">
+          <div className="chip glass"><span className="live-dot" /> {t('nextPrayer')}</div>
+          <div className="next-name">{t(np.next)}</div>
+          <div className="countdown" aria-live="polite">{fmtClock(left)}</div>
+          <div style={{ opacity: 0.9 }}>{fmtTime(np.at, lang)}{nextIsToday ? '' : ' · tomorrow'}</div>
+        </div>
       </div>
 
-      {done === 5 ? (
-        <div className="card soft center" style={{ fontWeight: 700 }}>{t('allDone')}</div>
-      ) : (
-        <p className="faint center">{t('tapToLog')}</p>
-      )}
+      {done === 5 ? <div className="card soft center pop-in" style={{ fontWeight: 700 }}>{t('allDone')}</div> : <p className="faint center">{t('tapToLog')}</p>}
 
-      <div className="stack" style={{ marginTop: 8 }}>
+      <div className="timeline">
         {PRAYERS.map((p, i) => {
           const st = log[p]
-          const isNext = np.next === p && np.at.toDateString() === now.toDateString()
-          const upcoming = times.times[p] > now
+          const isNext = np.next === p && nextIsToday
+          const past = times.times[p] <= now
           return (
-            <button key={p} className={`prayer-row ${isNext ? 'next' : ''}`} style={{ ['--i' as string]: i }} onClick={() => setPick(p)}>
+            <button key={p} className={`prayer-row ${isNext ? 'next' : ''} ${past && !st ? 'pending' : ''}`} style={{ ['--i' as string]: i }} onClick={() => setPick(p)}>
               <div className="p-icon">{PRAYER_EMOJI[p]}</div>
               <div className="grow">
                 <div className="p-name">{t(p)}</div>
-                <div className="p-time">{fmtTime(times.times[p], lang)}{st ? ` · ${t(st)}` : upcoming ? '' : ''}</div>
+                <div className="p-time">{fmtTime(times.times[p], lang)}{st ? ` · ${t(st)}` : ''}</div>
               </div>
+              {isNext && <span className="count-pill">{t('in')} {fmtCountdown(left)}</span>}
               <div className={`status-dot ${st || ''}`}>{st === 'missed' ? <Icon.x /> : st === 'late' ? <Icon.clock /> : st ? <Icon.check /> : null}</div>
             </button>
           )
@@ -125,11 +174,23 @@ export function Home() {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card ayah-card">
         <div className="row between"><h3>{t('ayahOfDay')}</h3><span className="chip green">{ayah.ref}</span></div>
         <p className="arabic" style={{ fontSize: 26, marginTop: 10, textAlign: 'center' }}>{ayah.arabic}</p>
         <p className="muted" style={{ marginTop: 6, textAlign: 'center' }}>{ayah.meaning}</p>
       </div>
+
+      <div className="card">
+        <div className="row between"><h3>💚 {t('shukr')}</h3><span className="faint">{(log.shukr || []).length} today</span></div>
+        <p className="faint" style={{ marginTop: 4 }}>{t('shukrPrompt')}</p>
+        <div className="row" style={{ marginTop: 10 }}>
+          <input className="input" value={shukr} onChange={(e) => setShukr(e.target.value)} placeholder="My parents, my health, a good day…" onKeyDown={(e) => e.key === 'Enter' && saveShukr()} />
+          <button className="btn small" onClick={saveShukr} disabled={!shukr.trim()}>{t('save')}</button>
+        </div>
+        {(log.shukr || []).slice(-3).map((s, i) => <p key={i} className="shukr-item">🤲 {s}</p>)}
+      </div>
+
+      {user.familyId && <Link to="/family" className="card soft tight row" style={{ textDecoration: 'none', color: 'inherit' }}><span style={{ fontSize: 22 }}>👨‍👩‍👧</span><b className="grow">{t('familyNow')}</b><span className="flip">›</span></Link>}
 
       <Sheet open={!!pick} onClose={() => setPick(null)}>
         {pick && (

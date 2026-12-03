@@ -1,80 +1,144 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../lib/app'
 import { useT } from '../lib/i18n'
 import { distanceToKaaba, qiblaDirection } from '../lib/prayer'
 import { LocationPicker } from './Onboarding'
 
-type OrientationEvt = DeviceOrientationEvent & { webkitCompassHeading?: number }
+type OrientationEvt = DeviceOrientationEvent & { webkitCompassHeading?: number; webkitCompassAccuracy?: number }
+type Mode = 'starting' | 'live' | 'tap' | 'none'
+
+const norm = (a: number) => ((a % 360) + 360) % 360
+/** Signed shortest turn from a to b, in -180..180. */
+const delta = (a: number, b: number) => ((b - a + 540) % 360) - 180
+const screenAngle = () => (screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0) as number
+
+/**
+ * Live compass. Uses the true compass heading (iOS webkitCompassHeading, or Android's
+ * absolute orientation), smooths it, and rotates without the 359°→0° spin.
+ */
+function useHeading() {
+  const [mode, setMode] = useState<Mode>('starting')
+  const [heading, setHeading] = useState<number | null>(null)
+  const [shaky, setShaky] = useState(false)
+  const smooth = useRef<number | null>(null)
+  const off = useRef<(() => void) | null>(null)
+
+  const listen = () => {
+    off.current?.()
+    let got = false
+    const push = (raw: number) => {
+      got = true
+      const h = norm(raw + screenAngle())
+      smooth.current = smooth.current === null ? h : norm(smooth.current + delta(smooth.current, h) * 0.25)
+      setHeading(smooth.current)
+      setMode('live')
+    }
+    const onAbs = (e: Event) => {
+      const ev = e as OrientationEvt
+      if (ev.alpha !== null) push(360 - ev.alpha)
+    }
+    const onRel = (e: Event) => {
+      const ev = e as OrientationEvt
+      if (typeof ev.webkitCompassHeading === 'number' && ev.webkitCompassHeading >= 0) {
+        push(ev.webkitCompassHeading - screenAngle()) // already compensated by iOS
+        if (typeof ev.webkitCompassAccuracy === 'number') setShaky(ev.webkitCompassAccuracy < 0 || ev.webkitCompassAccuracy > 25)
+      } else if (ev.absolute && ev.alpha !== null) push(360 - ev.alpha)
+    }
+    const hasAbs = 'ondeviceorientationabsolute' in window
+    if (hasAbs) window.addEventListener('deviceorientationabsolute', onAbs)
+    window.addEventListener('deviceorientation', onRel)
+    const timer = setTimeout(() => { if (!got) setMode('none') }, 3000)
+    off.current = () => {
+      clearTimeout(timer)
+      window.removeEventListener('deviceorientationabsolute', onAbs)
+      window.removeEventListener('deviceorientation', onRel)
+    }
+  }
+
+  useEffect(() => {
+    if (typeof DeviceOrientationEvent === 'undefined' || !window.isSecureContext) { setMode('none'); return }
+    const D = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> }
+    if (typeof D.requestPermission === 'function') setMode('tap')
+    else listen()
+    return () => off.current?.()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const start = async () => {
+    const D = DeviceOrientationEvent as unknown as { requestPermission: () => Promise<string> }
+    try { if ((await D.requestPermission()) === 'granted') { setMode('starting'); listen() } else setMode('none') } catch { setMode('none') }
+  }
+  return { mode, heading, shaky, start }
+}
 
 export function QiblaPage() {
   const t = useT()
   const { place } = useApp()
-  const [heading, setHeading] = useState<number | null>(null)
-  const [needsTap, setNeedsTap] = useState(false)
-  const [unsupported, setUnsupported] = useState(false)
+  const { mode, heading, shaky, start } = useHeading()
 
-  const listen = () => {
-    const handler = (e: Event) => {
-      const ev = e as OrientationEvt
-      if (typeof ev.webkitCompassHeading === 'number') setHeading(ev.webkitCompassHeading)
-      else if (ev.absolute && ev.alpha !== null) setHeading(360 - ev.alpha)
-      else if (ev.alpha !== null) setHeading(360 - ev.alpha)
-    }
-    const evName = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation'
-    window.addEventListener(evName, handler)
-    setTimeout(() => setHeading((h) => { if (h === null) setUnsupported(true); return h }), 2500)
-    return () => window.removeEventListener(evName, handler)
-  }
-
-  useEffect(() => {
-    const D = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> }
-    if (typeof D?.requestPermission === 'function') { setNeedsTap(true); return }
-    return listen()
-  }, [])
-
-  const start = async () => {
-    const D = DeviceOrientationEvent as unknown as { requestPermission: () => Promise<string> }
-    try { if ((await D.requestPermission()) === 'granted') { setNeedsTap(false); listen() } } catch { setUnsupported(true) }
-  }
+  // Continuous (unwrapped) rotation so the dial never spins the long way round.
+  const rot = useRef(0)
+  if (heading !== null) rot.current += delta(norm(rot.current), heading)
 
   const q = place ? qiblaDirection(place) : 0
-  const h = heading ?? 0
-  const diff = Math.abs((((q - h) % 360) + 540) % 360 - 180)
-  const aligned = heading !== null && diff < 4
-  useEffect(() => { if (aligned) navigator.vibrate?.(40) }, [aligned])
+  const live = mode === 'live' && heading !== null
+  const turn = live ? delta(heading!, q) : 0
+  const aligned = live && Math.abs(turn) < 5
+  const close = live && Math.abs(turn) < 20
+  useEffect(() => { if (aligned) navigator.vibrate?.([30, 40, 30]) }, [aligned])
 
   if (!place) return <div className="page stack"><h1>{t('qibla')}</h1><LocationPicker /></div>
 
+  const dialRot = live ? -rot.current : 0
   return (
     <div className="page stack">
-      <div className="page-head"><div><h1>{t('qibla')}</h1><div className="sub">{place.city || ''}</div></div></div>
-      <div className={`compass ${aligned ? 'aligned' : ''}`}>
-        <div className="dial" style={{ transform: `rotate(${-h}deg)` }}>
+      <div className="page-head">
+        <div><h1>{t('qibla')}</h1><div className="sub">📍 {place.city || `${place.lat.toFixed(2)}, ${place.lng.toFixed(2)}`}</div></div>
+        <div className={`chip ${live ? 'green' : ''}`}>{live ? <><span className="live-dot" /> Live</> : '🧭'}</div>
+      </div>
+
+      <div className={`qibla ${aligned ? 'aligned' : close ? 'close' : ''}`}>
+        <div className="q-glow" />
+        <div className="q-dial" style={{ transform: `rotate(${dialRot}deg)` }}>
           <svg viewBox="0 0 300 300" width="100%" height="100%">
+            <circle cx="150" cy="150" r="146" className="q-face" />
             {Array.from({ length: 72 }, (_, i) => (
-              <line key={i} x1="150" y1="18" x2="150" y2={i % 6 === 0 ? 34 : 26} stroke="currentColor" strokeOpacity={i % 6 === 0 ? 0.5 : 0.2} strokeWidth="2" transform={`rotate(${i * 5} 150 150)`} />
+              <line key={i} x1="150" y1="12" x2="150" y2={i % 18 === 0 ? 30 : i % 6 === 0 ? 24 : 19} stroke="currentColor" strokeOpacity={i % 6 === 0 ? 0.55 : 0.2} strokeWidth={i % 18 === 0 ? 3 : 2} strokeLinecap="round" transform={`rotate(${i * 5} 150 150)`} />
             ))}
             {['N', 'E', 'S', 'W'].map((d, i) => (
-              <text key={d} x="150" y="56" textAnchor="middle" fontWeight="800" fontSize="16" fill={d === 'N' ? '#c2453d' : 'currentColor'} transform={`rotate(${i * 90} 150 150)`}>{d}</text>
+              <text key={d} x="150" y="52" textAnchor="middle" fontWeight="800" fontSize="17" fill={d === 'N' ? '#e0505a' : 'currentColor'} transform={`rotate(${i * 90} 150 150)`}>{d}</text>
             ))}
             <g transform={`rotate(${q} 150 150)`}>
-              <line x1="150" y1="150" x2="150" y2="70" stroke="#22a56c" strokeWidth="5" strokeLinecap="round" />
-              <text x="150" y="64" textAnchor="middle" fontSize="28">🕋</text>
+              <path d="M150 150 L150 78" stroke="url(#qg)" strokeWidth="6" strokeLinecap="round" />
+              <circle cx="150" cy="58" r="22" className="q-kaaba-bg" />
+              <text x="150" y="67" textAnchor="middle" fontSize="24" transform={`rotate(${-q - dialRot} 150 58)`}>🕋</text>
             </g>
-            <circle cx="150" cy="150" r="8" fill="#d8a93b" />
+            <defs>
+              <linearGradient id="qg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="var(--green-300)" stopOpacity="0.2" /><stop offset="1" stopColor="var(--green-500)" /></linearGradient>
+            </defs>
           </svg>
         </div>
-        <div className="needle">
-          <svg viewBox="0 0 300 300" width="100%" height="100%"><path d="M150 4 L160 22 L140 22 Z" fill={aligned ? '#22a56c' : '#d8a93b'} /></svg>
+        <svg className="q-pointer" viewBox="0 0 300 300" aria-hidden><path d="M150 0 L163 22 L137 22 Z" /></svg>
+        <div className="q-center">
+          {live ? (
+            <>
+              <b>{aligned ? '✓' : `${Math.abs(Math.round(turn))}°`}</b>
+              <span>{aligned ? t('qiblaAligned') : turn < 0 ? `← ${t('turnLeft')}` : `${t('turnRight')} →`}</span>
+            </>
+          ) : (
+            <><b>{Math.round(q)}°</b><span>{t('fromNorth')}</span></>
+          )}
         </div>
       </div>
-      <p className="center" style={{ fontWeight: 800, fontSize: 18, color: aligned ? 'var(--green-600)' : undefined }}>{aligned ? `✨ ${t('qiblaAligned')}` : `${Math.round(q)}° ${t('fromNorth')}`}</p>
+
+      {aligned && <p className="center q-banner">✨ {t('qiblaAligned')} ✨</p>}
       <div className="row">
         <div className="stat"><b>{Math.round(q)}°</b><span>{t('fromNorth')}</span></div>
         <div className="stat"><b>{Math.round(distanceToKaaba(place)).toLocaleString()}</b><span>km {t('toMakkah')}</span></div>
       </div>
-      {needsTap && <button className="btn" onClick={start}>{t('enableCompass')}</button>}
-      <p className="faint center">{unsupported && heading === null ? t('noCompass') : t('qiblaHint')}</p>
+      {mode === 'tap' && <button className="btn" onClick={start}>🧭 {t('enableCompass')}</button>}
+      <p className="faint center">
+        {mode === 'none' ? (window.isSecureContext ? t('noCompass') : t('needHttps')) : live ? (shaky ? t('calibrate') : t('qiblaHint')) : t('qiblaHint')}
+      </p>
     </div>
   )
 }

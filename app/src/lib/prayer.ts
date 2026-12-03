@@ -117,6 +117,13 @@ export function fmtCountdown(ms: number) {
   return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(sec).padStart(2, '0')}s`
 }
 
+/** 01:12:05 style clock for the big countdown. */
+export function fmtClock(ms: number) {
+  const t = Math.max(0, Math.floor(ms / 1000))
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60
+  return [h, m, sec].map((n) => String(n).padStart(2, '0')).join(':')
+}
+
 export function hijriDate(d = new Date(), locale = 'en') {
   try {
     return new Intl.DateTimeFormat(`${locale === 'ar' ? 'ar' : locale === 'ml' ? 'ml-IN' : 'en'}-u-ca-islamic-umalqura`, {

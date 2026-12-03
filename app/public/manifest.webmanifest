@@ -1,6 +1,6 @@
 {
-  "name": "Niskaram - Family Salah Tracker",
-  "short_name": "Niskaram",
+  "name": "SalahMate - Family Salah Tracker",
+  "short_name": "SalahMate",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#063d27",

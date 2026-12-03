@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
   appId: 'app.niskaram',
-  appName: 'Niskaram',
+  appName: 'SalahMate',
   webDir: 'dist',
   backgroundColor: '#063d27',
   plugins: {

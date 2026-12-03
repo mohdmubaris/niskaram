@@ -21,8 +21,16 @@ service cloud.firestore {
         && request.resource.data.get('disabled', false) == resource.data.get('disabled', false));
       allow delete: if isAdmin();
 
+      // Family can see salah if the person shares it (Family tab > Share my salah). Children always share.
       match /days/{day} {
-        allow read: if signedIn() && (request.auth.uid == uid || sameFamily(uid) || isAdmin());
+        allow read: if signedIn() && (request.auth.uid == uid || isAdmin()
+          || (sameFamily(uid) && (get(/databases/$(database)/documents/users/$(uid)).data.get('share', true) != false
+              || get(/databases/$(database)/documents/users/$(uid)).data.get('role', '') == 'child')));
+        allow write: if signedIn() && request.auth.uid == uid;
+      }
+      // Push notification tokens: only the owner writes them; only the server reads them.
+      match /tokens/{token} {
+        allow read: if false;
         allow write: if signedIn() && request.auth.uid == uid;
       }
     }
@@ -48,11 +56,28 @@ service cloud.firestore {
       match /nudges/{id} {
         allow read: if inFamily(fid);
         allow create: if inFamily(fid) && request.resource.data.from == request.auth.uid;
+        // The person reminded can answer it (Already prayed / Going now / Make dua).
+        allow update: if inFamily(fid) && resource.data.to == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply', 'repliedAt']);
       }
-      // Screen-time locks: only non-child family members may set them.
-      match /locks/{childUid} {
+      match /activity/{id} {
         allow read: if inFamily(fid);
-        allow write: if inFamily(fid) && me().role != 'child';
+        allow create: if inFamily(fid) && request.resource.data.uid == request.auth.uid;
+      }
+      // Parental controls for one child. Parents/adults set the rules; the child's phone
+      // may only report its setup (apps list, device) and never change its own rules.
+      match /controls/{childUid} {
+        allow read: if inFamily(fid);
+        allow write: if inFamily(fid) && (me().role != 'child' || (request.auth.uid == childUid
+          && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys()
+               .hasOnly(['apps', 'setupDone', 'device', 'childUid', 'updatedAt'])));
+      }
+      // "Can I have a few minutes?" requests from a child, answered by a parent.
+      match /requests/{id} {
+        allow read: if inFamily(fid);
+        allow create: if inFamily(fid) && request.resource.data.childUid == request.auth.uid
+          && request.resource.data.status == 'pending';
+        allow update: if inFamily(fid) && me().role != 'child';
       }
     }
 

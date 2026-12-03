@@ -18,9 +18,9 @@ jobs:
         with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
       - run: npm ci
       - run: npm run build
-      - run: cd dist && zip -qr ../Niskaram-web.zip .
+      - run: cd dist && zip -qr ../SalahMate-web.zip .
       - uses: actions/upload-artifact@v4
-        with: { name: web, path: app/Niskaram-web.zip }
+        with: { name: web, path: app/SalahMate-web.zip }
 
   android:
     runs-on: ubuntu-latest
@@ -41,9 +41,9 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../../Niskaram-android.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../SalahMate-android.apk
       - uses: actions/upload-artifact@v4
-        with: { name: android, path: Niskaram-android.apk }
+        with: { name: android, path: SalahMate-android.apk }
 
   ios:
     runs-on: macos-15
@@ -66,9 +66,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/
-          zip -qr ../../../Niskaram-ios-unsigned.ipa Payload
+          zip -qr ../../../SalahMate-ios-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
-        with: { name: ios, path: Niskaram-ios-unsigned.ipa }
+        with: { name: ios, path: SalahMate-ios-unsigned.ipa }
 
   desktop:
     strategy:
@@ -118,10 +118,10 @@ jobs:
           prerelease: true
           files: out/*
           body: |
-            Test builds of Niskaram for every platform.
+            Test builds of SalahMate for every platform.
 
-            - **Android**: `Niskaram-android.apk` (allow "install unknown apps" when asked)
-            - **Windows**: `Niskaram-Setup-*.exe` installer or `Niskaram-Portable-*.exe` (click "More info" then "Run anyway" on the SmartScreen warning)
-            - **macOS**: `Niskaram-*-mac.dmg` (right-click the app, then Open, the first time)
-            - **iPhone**: `Niskaram-ios-unsigned.ipa` (unsigned; install with Sideloadly or AltStore using your Apple ID until an Apple developer account is set up)
-            - **Web**: `Niskaram-web.zip` (the same site that will be hosted online)
+            - **Android**: `SalahMate-android.apk` (allow "install unknown apps" when asked)
+            - **Windows**: `SalahMate-Setup-*.exe` installer or `SalahMate-Portable-*.exe` (click "More info" then "Run anyway" on the SmartScreen warning)
+            - **macOS**: `SalahMate-*-mac.dmg` (right-click the app, then Open, the first time)
+            - **iPhone**: `SalahMate-ios-unsigned.ipa` (unsigned; install with Sideloadly or AltStore using your Apple ID until an Apple developer account is set up)
+            - **Web**: `SalahMate-web.zip` (the same site that will be hosted online)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Component, useEffect, useState, type ReactNode } from 'react'
 import { HashRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { Icon, ToastHost } from './components/ui'
 import { AppProvider, useApp } from './lib/app'
@@ -7,10 +7,12 @@ import { store } from './lib/store'
 import { Admin } from './pages/Admin'
 import { AuthPage, Splash } from './pages/Auth'
 import { Duas } from './pages/Duas'
-import { FamilyPage, LockGuard } from './pages/Family'
+import { ChildGuard, FamilyPage } from './pages/Family'
 import { Home } from './pages/Home'
 import { More } from './pages/More'
 import { Onboarding } from './pages/Onboarding'
+import { NudgeInbox, PushBridge } from './pages/NudgeInbox'
+import { PrayerCheck } from './pages/PrayerCheck'
 import { Progress } from './pages/Progress'
 import { QiblaPage } from './pages/QiblaPage'
 
@@ -34,12 +36,17 @@ function Shell() {
   const { user, authReady, prefs } = useApp()
   const [minSplash, setMinSplash] = useState(true)
   const [splashGone, setSplashGone] = useState(false)
-  useEffect(() => { const id = setTimeout(() => setMinSplash(false), 2600); return () => clearTimeout(id) }, [])
-  const leaving = !minSplash && authReady
+  const [forceGo, setForceGo] = useState(false)
+  useEffect(() => {
+    const a = setTimeout(() => setMinSplash(false), 2200)
+    const b = setTimeout(() => setForceGo(true), 7000) // never stay on the splash forever
+    return () => { clearTimeout(a); clearTimeout(b) }
+  }, [])
+  const leaving = (!minSplash && authReady) || forceGo
   useEffect(() => { if (leaving) { const id = setTimeout(() => setSplashGone(true), 700); return () => clearTimeout(id) } }, [leaving])
 
   let body
-  if (!authReady) body = null
+  if (!authReady && !forceGo) body = null
   else if (!user) body = <AuthPage />
   else if (user.disabled) body = (
     <div className="main page stack center" style={{ paddingTop: 80 }}>
@@ -63,7 +70,10 @@ function Shell() {
         <DuasShortcut />
       </main>
       <TabBar />
-      <LockGuard />
+      <ChildGuard />
+      <PrayerCheck />
+      <NudgeInbox />
+      <PushBridge />
     </div>
   )
 
@@ -88,12 +98,31 @@ function DuasShortcut() {
   )
 }
 
+/** Shows a friendly message instead of a blank or frozen screen if something crashes. */
+class ErrorBoundary extends Component<{ children: ReactNode }, { err: Error | null }> {
+  state = { err: null as Error | null }
+  static getDerivedStateFromError(err: Error) { return { err } }
+  componentDidCatch(err: Error) { console.error(err) }
+  render() {
+    if (!this.state.err) return this.props.children
+    return (
+      <div className="page stack center" style={{ paddingTop: 80 }}>
+        <h1>Something went wrong</h1>
+        <p className="muted" style={{ fontSize: 13, wordBreak: 'break-word' }}>{String(this.state.err.message || this.state.err)}</p>
+        <button className="btn" onClick={() => location.reload()}>Reload</button>
+      </div>
+    )
+  }
+}
+
 export default function App() {
   return (
+    <ErrorBoundary>
     <AppProvider>
       <HashRouter>
         <Shell />
       </HashRouter>
     </AppProvider>
+    </ErrorBoundary>
   )
 }

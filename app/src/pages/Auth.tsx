@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Icon, Star } from '../components/ui'
 import { LANGS, useLang, useT } from '../lib/i18n'
 import { isNative, store } from '../lib/store'
+import { APP_NAME } from '../lib/brand'
 
 export function Splash({ leaving }: { leaving: boolean }) {
   return (
@@ -19,7 +20,7 @@ export function Splash({ leaving }: { leaving: boolean }) {
         <div className="bismillah">بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
         <div className="meaning">In the name of Allah, the Most Gracious, the Most Merciful</div>
         <div className="brand">
-          <div style={{ fontWeight: 800, fontSize: 22, letterSpacing: '0.02em' }}>Niskaram</div>
+          <div style={{ fontWeight: 800, fontSize: 22, letterSpacing: '0.02em' }}>{APP_NAME}</div>
           <div className="chip glass" style={{ marginTop: 10 }}>Free forever · No ads</div>
         </div>
       </div>
@@ -85,7 +86,7 @@ export function AuthPage() {
       </div>
 
       <div className="hero" style={{ marginBottom: 22 }}>
-        <div className="arabic" style={{ fontSize: 26, color: 'var(--yellow-200)' }}>حَيَّ عَلَى الصَّلَاةِ</div>
+        <div className="arabic" style={{ fontSize: 26, color: 'var(--accent-200)' }}>حَيَّ عَلَى الصَّلَاةِ</div>
         <h1 style={{ color: '#fff', marginTop: 4 }}>{t('tagline')}</h1>
         <div className="chip glass" style={{ marginTop: 12 }}>✨ {t('freeForever')}</div>
       </div>

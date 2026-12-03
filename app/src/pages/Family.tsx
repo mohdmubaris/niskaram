@@ -1,52 +1,97 @@
-import { useEffect, useState } from 'react'
-import { Icon, Loader, Sheet, Star, toast } from '../components/ui'
+import { useEffect, useMemo, useState } from 'react'
+import { Icon, Loader, PRAYER_EMOJI, Sheet, Star, toast } from '../components/ui'
 import { useApp } from '../lib/app'
-import { useT } from '../lib/i18n'
-import { Native, platform } from '../lib/native'
-import { dayKey, fmtCountdown, PRAYERS } from '../lib/prayer'
+import { useLang, useT } from '../lib/i18n'
+import { Native, platform, type LockRules } from '../lib/native'
+import { dayKey, fmtCountdown, fmtTime, getTimes, nextPrayer, PRAYERS, type Prayer } from '../lib/prayer'
 import { countDone, store } from '../lib/store'
-import type { DayLog, Family as Fam, LockCommand, Nudge, Profile, Role } from '../lib/types'
+import { replyText } from './NudgeInbox'
+import type { Activity, Controls, DayLog, Family as Fam, Nudge, Profile, Role, UnlockRequest } from '../lib/types'
 import { useNow } from './Home'
 
 const NUDGES = ['Time for salah 🤲', 'Let’s pray together 🕌', 'Don’t miss Asr 🌤️', 'Proud of you, MashaAllah ⭐']
 
-function MemberRow({ m, me, fam, lock, onNudge, onLock }: { m: Profile; me: Profile; fam: Fam; lock?: LockCommand; onNudge: () => void; onLock: () => void }) {
+function ago(ms: number) {
+  const m = Math.round((Date.now() - ms) / 60000)
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m} min ago`
+  const h = Math.round(m / 60)
+  return h < 24 ? `${h} h ago` : new Date(ms).toLocaleDateString()
+}
+
+/* ------------------------------------------------------------------ */
+/* Live member card                                                    */
+/* ------------------------------------------------------------------ */
+function MemberCard({ m, me, fam, ctl, onNudge, onControls }: { m: Profile; me: Profile; fam: Fam; ctl?: Controls; onNudge: () => void; onControls: () => void }) {
   const t = useT()
+  const { lang } = useLang()
+  const { place, prefs } = useApp()
   const [log, setLog] = useState<DayLog>({})
-  const now = useNow(1000)
-  useEffect(() => store.watchDay(m.uid, dayKey(), setLog), [m.uid])
-  const canLock = m.uid !== me.uid && m.role === 'child' && me.role !== 'child'
-  const locked = lock && lock.until > now.getTime()
+  const now = useNow(30000)
+  const isMe = m.uid === me.uid
+  // Children always share with parents; everyone else can choose.
+  const hidden = !isMe && m.share === false && m.role !== 'child'
+  useEffect(() => (hidden ? undefined : store.watchDay(m.uid, dayKey(), setLog)), [m.uid, hidden])
+  const canControl = !isMe && m.role === 'child' && me.role !== 'child'
+  const current = place ? nextPrayer(place, prefs, now).current : null
+  const curTime = place && current ? getTimes(place, prefs, now).times[current] : null
+  const curDue = !!curTime && curTime <= now
+  const curState = current ? log[current] : undefined
+  const locked = !!ctl && (ctl.manualUntil || 0) > now.getTime()
+
   return (
-    <div className="card tight" style={{ animation: 'rise .45s both' }}>
+    <div className={`card tight member ${!hidden && curDue && !curState ? 'due' : ''}`}>
       <div className="row">
         <div className="avatar">{m.avatar}</div>
         <div className="grow">
           <div className="row" style={{ gap: 8 }}>
-            <b>{m.uid === me.uid ? `${m.name} (you)` : m.name}</b>
+            <b>{isMe ? `${m.name} (you)` : m.name}</b>
             {m.uid === fam.ownerUid && <span className="chip" style={{ padding: '2px 8px' }}>★</span>}
+            {locked && <span className="chip" style={{ padding: '2px 8px' }}>🔒</span>}
           </div>
-          <div className="faint">{t(m.role === 'child' ? 'roleChild' : m.role === 'parent' ? 'roleParent' : 'roleAdult')} · {countDone(log)}/5 · 🔥 {m.streak || 0}</div>
-          <div className="mini-dots">{PRAYERS.map((p) => <i key={p} className={log[p] || ''} title={`${t(p)}: ${log[p] ? t(log[p]!) : '—'}`} />)}</div>
+          <div className="faint">{t(m.role === 'child' ? 'roleChild' : m.role === 'parent' ? 'roleParent' : 'roleAdult')} · 🔥 {m.streak || 0}{hidden ? '' : ` · ${countDone(log)}/5`}</div>
         </div>
-        {m.uid !== me.uid && <button className="icon-btn" onClick={onNudge} aria-label={t('nudge')}><Icon.bell /></button>}
+        {!isMe && <button className="icon-btn" onClick={onNudge} aria-label={t('nudge')}><Icon.bell /></button>}
       </div>
-      {canLock && (
-        <button className="btn ghost small" style={{ marginTop: 12, width: '100%' }} onClick={onLock}>
-          <Icon.lock /> {locked ? `${t('lockedUntil')} · ${fmtCountdown(lock!.until - now.getTime())}` : t('screenTime')}
+      {hidden ? <p className="faint" style={{ marginTop: 10 }}>🔒 Keeps their salah private</p> : (
+        <>
+          <div className="prayer-chips">
+            {PRAYERS.map((p) => (
+              <div key={p} className={`pchip ${log[p] || ''} ${p === current && curDue && !log[p] ? 'now' : ''}`}>
+                <span>{PRAYER_EMOJI[p]}</span>
+                <b>{t(p)}</b>
+                <small>{log[p] ? (log.at?.[p] ? fmtTime(new Date(log.at[p]!), lang) : t(log[p]!)) : '—'}</small>
+              </div>
+            ))}
+          </div>
+          {current && curDue && (
+            <p className={`now-line ${curState ? 'ok' : ''}`}>
+              {curState ? `✅ ${t(current)}: ${t(curState)}` : `⏳ ${t(current)} is due and not logged yet`}
+            </p>
+          )}
+        </>
+      )}
+      {canControl && (
+        <button className="btn ghost small" style={{ marginTop: 10, width: '100%' }} onClick={onControls}>
+          <Icon.lock /> {t('controls')}{ctl?.setupDone ? '' : ' · setup needed'}
         </button>
       )}
     </div>
   )
 }
 
+/* ------------------------------------------------------------------ */
+/* Family page                                                         */
+/* ------------------------------------------------------------------ */
 export function FamilyPage() {
   const t = useT()
   const { user } = useApp()
   const [fam, setFam] = useState<Fam | null | undefined>(undefined)
   const [members, setMembers] = useState<Profile[]>([])
   const [nudges, setNudges] = useState<Nudge[]>([])
-  const [locks, setLocks] = useState<Record<string, LockCommand>>({})
+  const [activity, setActivity] = useState<Activity[]>([])
+  const [controls, setControls] = useState<Record<string, Controls>>({})
+  const [requests, setRequests] = useState<UnlockRequest[]>([])
   const [mode, setMode] = useState<'create' | 'join'>('create')
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
@@ -54,14 +99,20 @@ export function FamilyPage() {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [nudgeTo, setNudgeTo] = useState<Profile | null>(null)
-  const [lockFor, setLockFor] = useState<Profile | null>(null)
+  const [ctlFor, setCtlFor] = useState<Profile | null>(null)
+  const [askOpen, setAskOpen] = useState(false)
 
   useEffect(() => {
     if (!user?.familyId) { setFam(null); return }
-    const a = store.watchFamily(user.familyId, (f, m) => { setFam(f); setMembers(m) })
-    const b = store.watchNudges(user.familyId, setNudges)
-    const c = store.watchLocks(user.familyId, setLocks)
-    return () => { a(); b(); c() }
+    const fid = user.familyId
+    const subs = [
+      store.watchFamily(fid, (f, m) => { setFam(f); setMembers(m) }),
+      store.watchNudges(fid, setNudges),
+      store.watchActivity(fid, setActivity),
+      store.watchControls(fid, setControls),
+      store.watchRequests(fid, setRequests),
+    ]
+    return () => subs.forEach((u) => u())
   }, [user?.familyId])
 
   if (!user) return null
@@ -81,7 +132,7 @@ export function FamilyPage() {
         <div className="hero center">
           <div style={{ fontSize: 56 }} className="float">👨‍👩‍👧‍👦</div>
           <p style={{ marginTop: 8, opacity: 0.95 }}>{t('familyIntro')}</p>
-          <p className="arabic" style={{ color: 'var(--yellow-200)', fontSize: 20, marginTop: 8 }}>وَأْمُرْ أَهْلَكَ بِالصَّلَاةِ</p>
+          <p className="arabic" style={{ color: 'var(--accent-200)', fontSize: 20, marginTop: 8 }}>وَأْمُرْ أَهْلَكَ بِالصَّلَاةِ</p>
         </div>
         <div className="seg">
           <button className={mode === 'create' ? 'on' : ''} onClick={() => setMode('create')}>{t('createFamily')}</button>
@@ -105,38 +156,84 @@ export function FamilyPage() {
   }
 
   const share = async () => {
-    const text = `Join our family on Niskaram 🌙 Invite code: ${fam.code}`
+    const text = `Join our family on SalahMate 🌙 Invite code: ${fam.code}`
     try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(fam.code); toast('Code copied') } } catch { /* cancelled */ }
   }
+  const isChild = user.role === 'child'
+  const myCtl = controls[user.uid]
+  const pending = requests.filter((r) => r.status === 'pending')
+  const myReqs = requests.filter((r) => r.childUid === user.uid).slice(0, 3)
   const mine = nudges.filter((n) => n.to === user.uid || n.from === user.uid).slice(0, 6)
+  const nameOf = (uid: string) => members.find((m) => m.uid === uid)?.name || ''
 
   return (
     <div className="page stack">
-      <div className="page-head"><div><h1>{fam.name}</h1><div className="sub">{members.length} {members.length === 1 ? "member" : "members"}</div></div></div>
-      <div className="hero">
-        <div className="row between">
-          <div><div style={{ opacity: 0.85, fontSize: 13, fontWeight: 600 }}>{t('inviteCode')}</div><div className="code">{fam.code}</div></div>
-          <button className="btn yellow small" onClick={share}>Share</button>
-        </div>
-        <p style={{ fontSize: 13, opacity: 0.85, marginTop: 6 }}>{t('shareCode')}</p>
+      <div className="page-head"><div><h1>{fam.name}</h1><div className="sub">{members.length} {members.length === 1 ? 'member' : 'members'}</div></div>
+        <button className="btn accent small" onClick={share}>Invite · {fam.code}</button>
       </div>
 
+      {isChild && platform === 'android' && !myCtl?.setupDone && <ChildSetup fid={fam.id} me={user} />}
+      {isChild && (
+        <div className="card soft row">
+          <span style={{ fontSize: 24 }}>🙋</span>
+          <div className="grow"><b>{t('askUnlock')}</b><p className="faint">{myReqs[0] ? `Last request: ${myReqs[0].status}` : 'Ask your parent for more screen time.'}</p></div>
+          <button className="btn small" onClick={() => setAskOpen(true)}>{t('askUnlock')}</button>
+        </div>
+      )}
+
+      {!isChild && pending.length > 0 && (
+        <div className="card attention">
+          <h3>🙋 {t('requests')}</h3>
+          {pending.map((r) => (
+            <div key={r.id} className="list-item" style={{ flexWrap: 'wrap' }}>
+              <div className="grow"><b>{r.childName}</b> wants {r.minutes} min<p className="faint">{r.note || 'No message'} · {ago(r.at)}</p></div>
+              <button className="btn small" onClick={() => store.decideRequest(fam.id, r, true, user.uid).then(() => toast('Approved'))}>{t('approve')}</button>
+              <button className="btn ghost small" onClick={() => store.decideRequest(fam.id, r, false, user.uid)}>{t('deny')}</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="row between"><h2>{t('familyNow')}</h2><span className="chip green"><span className="live-dot" /> {t('live')}</span></div>
       {members.map((m) => (
-        <MemberRow key={m.uid} m={m} me={user} fam={fam} lock={locks[m.uid]} onNudge={() => setNudgeTo(m)} onLock={() => setLockFor(m)} />
+        <MemberCard key={m.uid} m={m} me={user} fam={fam} ctl={controls[m.uid]} onNudge={() => setNudgeTo(m)} onControls={() => setCtlFor(m)} />
       ))}
+
+      {activity.length > 0 && (
+        <div className="card">
+          <h3>Activity</h3>
+          {activity.slice(0, 8).map((a) => (
+            <div key={a.id} className="list-item feed">
+              <div className="avatar" style={{ width: 36, height: 36, fontSize: 18 }}>{a.avatar}</div>
+              <p className="grow" style={{ fontSize: 14 }}><b>{a.uid === user.uid ? 'You' : a.name}</b> {a.status === 'missed' ? 'missed' : a.status === 'jamaah' ? 'prayed in jamaah:' : a.status === 'late' ? 'prayed late:' : 'prayed'} <b>{t(a.prayer)}</b></p>
+              <span className="faint">{ago(a.at)}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {mine.length > 0 && (
         <div className="card">
           <h3>{t('nudges')}</h3>
           {mine.map((n) => (
             <div key={n.id} className="list-item">
-              <span style={{ fontSize: 20 }}>{n.to === user.uid ? '💌' : '📤'}</span>
-              <div className="grow"><b>{n.to === user.uid ? n.fromName : `To ${members.find((m) => m.uid === n.to)?.name || ''}`}</b><p className="muted" style={{ fontSize: 14 }}>{n.text}</p></div>
-              <span className="faint">{new Date(n.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
+              <span style={{ fontSize: 20 }}>{n.from === user.uid ? '📤' : '💌'}</span>
+              <div className="grow">
+                <b>{n.from === user.uid ? `To ${nameOf(n.to)}` : n.fromName}</b>
+                <p className="muted" style={{ fontSize: 14 }}>{n.text}</p>
+                {n.reply ? <p className="now-line ok" style={{ marginTop: 4 }}>{replyText(n.reply)?.icon} {replyText(n.reply)?.label}</p>
+                  : n.from === user.uid ? <p className="faint">Waiting for an answer…</p> : null}
+              </div>
+              <span className="faint">{ago(n.at)}</span>
             </div>
           ))}
         </div>
       )}
+
+      {user.role !== 'child' && <label className="card tight row" style={{ cursor: 'pointer' }}>
+        <div className="grow"><b>{t('share')}</b><p className="faint">{t('shareHint')}</p></div>
+        <input type="checkbox" className="switch" checked={user.share !== false} onChange={(e) => store.updateProfile(user.uid, { share: e.target.checked })} />
+      </label>}
 
       <button className="btn danger" onClick={() => store.leaveFamily(user)}>{t('leave')}</button>
 
@@ -154,63 +251,199 @@ export function FamilyPage() {
         )}
       </Sheet>
 
-      <Sheet open={!!lockFor} onClose={() => setLockFor(null)}>
-        {lockFor && <LockControls child={lockFor} fam={fam} me={user} lock={locks[lockFor.uid]} done={() => setLockFor(null)} />}
+      <Sheet open={!!ctlFor} onClose={() => setCtlFor(null)}>
+        {ctlFor && <ControlsPanel child={ctlFor} fam={fam} me={user} ctl={controls[ctlFor.uid]} />}
+      </Sheet>
+
+      <Sheet open={askOpen} onClose={() => setAskOpen(false)}>
+        <AskUnlock fid={fam.id} me={user} done={() => setAskOpen(false)} />
       </Sheet>
     </div>
   )
 }
 
-function LockControls({ child, fam, me, lock, done }: { child: Profile; fam: Fam; me: Profile; lock?: LockCommand; done: () => void }) {
-  const t = useT()
-  const [reason, setReason] = useState<'lockReasonSalah' | 'lockReasonBreak' | 'lockReasonSleep'>('lockReasonSalah')
-  const send = async (minutes: number) => {
-    await store.setLock(fam.id, { childUid: child.uid, minutes, until: Date.now() + minutes * 60000, reason: t(reason), by: me.uid, byName: me.name })
-    toast(`${child.name}: ${t('lockFor')} ${minutes} ${t('minutes')}`); done()
+/* ------------------------------------------------------------------ */
+/* Child: one-time phone setup (Android)                               */
+/* ------------------------------------------------------------------ */
+function ChildSetup({ fid, me }: { fid: string; me: Profile }) {
+  const [perm, setPerm] = useState({ usage: false, overlay: false })
+  useEffect(() => {
+    const refresh = () => Native.permissions().then(setPerm).catch(() => {})
+    refresh()
+    const id = setInterval(refresh, 2000)
+    return () => clearInterval(id)
+  }, [])
+  const finish = async () => {
+    const { apps } = await Native.installedApps()
+    await store.setControls(fid, me.uid, { setupDone: true, device: 'android', apps })
+    toast('All set. Your parent can now manage screen time.')
   }
   return (
-    <div className="stack">
-      <h2>{t('screenTime')} · {child.name}</h2>
-      <div className="seg">
-        {(['lockReasonSalah', 'lockReasonBreak', 'lockReasonSleep'] as const).map((r) => <button key={r} className={reason === r ? 'on' : ''} onClick={() => setReason(r)}>{t(r)}</button>)}
-      </div>
-      <p className="faint">{t('lockFor')}</p>
-      <div className="row" style={{ flexWrap: 'wrap' }}>
-        {[10, 15, 30, 60, 120].map((m) => <button key={m} className="btn ghost small" style={{ flex: 1 }} onClick={() => send(m)}>{m} {t('minutes')}</button>)}
-      </div>
-      {lock && lock.until > Date.now() && <button className="btn" onClick={async () => { await store.setLock(fam.id, { childUid: child.uid, clear: true }); done() }}>{t('unlock')}</button>}
-      <p className="faint">Android: locks the child’s phone with a full-screen timer (calls still work). iPhone, computers and web: shows a full-screen reminder inside Niskaram.</p>
+    <div className="card attention stack">
+      <h3>🛡️ Set up this phone (one time)</h3>
+      <p className="faint">Your parent manages screen time from their phone. Android needs two permissions on this phone first.</p>
+      <button className={`option ${perm.usage ? 'sel' : ''}`} onClick={() => Native.openUsageAccessSettings()}>{perm.usage ? '✅' : '1️⃣'} Allow usage access</button>
+      <button className={`option ${perm.overlay ? 'sel' : ''}`} onClick={() => Native.openOverlaySettings()}>{perm.overlay ? '✅' : '2️⃣'} Allow display over other apps</button>
+      <button className="btn" disabled={!perm.usage || !perm.overlay} onClick={finish}>Finish setup</button>
     </div>
   )
 }
 
-/** Runs on every device: if a parent has locked *this* user, show the lock screen. */
-export function LockGuard() {
-  const { user } = useApp()
+function AskUnlock({ fid, me, done }: { fid: string; me: Profile; done: () => void }) {
   const t = useT()
-  const [lock, setLock] = useState<LockCommand | null>(null)
+  const [minutes, setMinutes] = useState(15)
+  const [note, setNote] = useState('')
+  return (
+    <div className="stack">
+      <h2>{t('askUnlock')}</h2>
+      <div className="seg">{[10, 15, 30, 60].map((m) => <button key={m} className={minutes === m ? 'on' : ''} onClick={() => setMinutes(m)}>{m} {t('minutes')}</button>)}</div>
+      <input className="input" placeholder="Why? (e.g. homework, calling grandma)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <button className="btn" onClick={async () => { await store.requestUnlock(fid, { childUid: me.uid, childName: me.name, minutes, note: note.trim() }); toast('Request sent'); done() }}>Send request</button>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Parent: controls for one child                                      */
+/* ------------------------------------------------------------------ */
+function ControlsPanel({ child, fam, me, ctl }: { child: Profile; fam: Fam; me: Profile; ctl?: Controls }) {
+  const t = useT()
   const now = useNow(1000)
+  const [q, setQ] = useState('')
+  const set = (patch: Partial<Controls>) => store.setControls(fam.id, child.uid, { ...patch, updatedBy: me.uid })
+  const blocked = ctl?.blocked || []
+  const apps = (ctl?.apps || [])
+    .filter((a) => !q || a.label.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => Number(blocked.includes(b.pkg)) - Number(blocked.includes(a.pkg)) || a.label.localeCompare(b.label))
+  const lockedFor = (ctl?.manualUntil || 0) - now.getTime()
+  const toggle = (pkg: string) => set({ blocked: blocked.includes(pkg) ? blocked.filter((p) => p !== pkg) : [...blocked, pkg] })
+
+  return (
+    <div className="stack">
+      <div className="row"><div className="avatar">{child.avatar}</div><div><h2>{child.name}</h2><p className="faint">{ctl?.setupDone ? `Phone set up · ${ctl.device}` : 'Phone not set up yet'}</p></div></div>
+      {!ctl?.setupDone && <p className="card soft tight" style={{ fontSize: 14 }}>Open SalahMate on {child.name.split(' ')[0]}’s Android phone, go to Family and tap “Set up this phone”. It takes 30 seconds and only needs doing once. iPhones can’t block other apps yet (Apple must approve Screen Time access); they get the in-app lock.</p>}
+
+      <div className="card tight">
+        <h3>🔒 Lock now</h3>
+        {lockedFor > 0 ? (
+          <div className="row between" style={{ marginTop: 8 }}>
+            <b>{t('lockedUntil')} · {fmtCountdown(lockedFor)}</b>
+            <button className="btn small" onClick={() => set({ manualUntil: 0 })}>{t('unlock')}</button>
+          </div>
+        ) : (
+          <div className="row" style={{ flexWrap: 'wrap', marginTop: 8 }}>
+            {[15, 30, 60, 120].map((m) => <button key={m} className="btn ghost small" style={{ flex: 1 }} onClick={() => set({ manualUntil: Date.now() + m * 60000, reason: t('lockReasonBreak') })}>{m} {t('minutes')}</button>)}
+          </div>
+        )}
+        <p className="faint" style={{ marginTop: 6 }}>{blocked.length ? `Locks the ${blocked.length} chosen apps.` : 'No apps chosen: locks every app except SalahMate and calls.'}</p>
+      </div>
+
+      <label className="card tight row" style={{ cursor: 'pointer' }}>
+        <div className="grow"><b>🕌 Lock if salah is missed</b><p className="faint">If a prayer isn’t logged within the grace time after adhan, chosen apps lock until it is.</p></div>
+        <input type="checkbox" className="switch" checked={!!ctl?.prayerLock} onChange={(e) => set({ prayerLock: e.target.checked, graceMin: ctl?.graceMin || 20 })} />
+      </label>
+      {ctl?.prayerLock && (
+        <div className="row"><span className="grow faint">Grace time after adhan</span>
+          <select className="input" style={{ width: 120, height: 40 }} value={ctl.graceMin || 20} onChange={(e) => set({ graceMin: Number(e.target.value) })}>{[10, 15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>{m} min</option>)}</select>
+        </div>
+      )}
+
+      <div className="card tight">
+        <h3>📱 Apps to lock</h3>
+        {(ctl?.apps || []).length === 0 ? <p className="faint" style={{ marginTop: 6 }}>The app list appears here after the phone is set up.</p> : (
+          <>
+            <input className="input" style={{ marginTop: 8 }} placeholder="🔍 Search apps" value={q} onChange={(e) => setQ(e.target.value)} />
+            <div style={{ maxHeight: 300, overflow: 'auto', marginTop: 6 }}>
+              {apps.map((a) => (
+                <label key={a.pkg} className="list-item" style={{ cursor: 'pointer' }}>
+                  <span className="grow">{a.label}</span>
+                  <input type="checkbox" className="switch" checked={blocked.includes(a.pkg)} onChange={() => toggle(a.pkg)} />
+                </label>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Child device guard: applies the parent's rules                      */
+/* ------------------------------------------------------------------ */
+function prayerWindows(place: Parameters<typeof getTimes>[0], prefs: Parameters<typeof getTimes>[1], graceMin: number) {
+  const out: { start: number; end: number; key: string; prayer: Prayer }[] = []
+  for (let d = 0; d < 2; d++) {
+    const date = new Date(); date.setDate(date.getDate() + d)
+    const tomorrow = new Date(date); tomorrow.setDate(date.getDate() + 1)
+    const t = getTimes(place, prefs, date)
+    const nextFajr = getTimes(place, prefs, tomorrow).times.fajr
+    PRAYERS.forEach((p, i) => {
+      const end = i < 4 ? t.times[PRAYERS[i + 1]] : nextFajr
+      out.push({ start: t.times[p].getTime() + graceMin * 60000, end: end.getTime(), key: `${dayKey(date)}:${p}`, prayer: p })
+    })
+  }
+  return out
+}
+
+export function ChildGuard() {
+  const { user, place, prefs } = useApp()
+  const t = useT()
+  const now = useNow(1000)
+  const [ctl, setCtl] = useState<Controls | null>(null)
+  const [log, setLog] = useState<DayLog>({})
+  const [ask, setAsk] = useState(false)
+  const isChild = user?.role === 'child' && !!user.familyId
+  const today = dayKey(now)
   useEffect(() => {
-    if (!user?.familyId) return
-    return store.watchLocks(user.familyId, (l) => setLock(l[user.uid] || null))
-  }, [user?.familyId, user?.uid])
-  const active = !!lock && lock.until > now.getTime()
+    if (!isChild || !user?.familyId) return
+    return store.watchControls(user.familyId, (c) => setCtl(c[user.uid] || null))
+  }, [isChild, user?.familyId, user?.uid]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (isChild && user ? store.watchDay(user.uid, today, setLog) : undefined), [isChild, user?.uid, today]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const windows = useMemo(() => (place && ctl?.prayerLock ? prayerWindows(place, prefs, ctl.graceMin || 20) : []), [place, prefs.method, prefs.madhab, ctl?.prayerLock, ctl?.graceMin, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const done = PRAYERS.filter((p) => log[p] && log[p] !== 'missed').map((p) => `${today}:${p}`)
+  const nowMs = now.getTime()
+  const openWindow = windows.find((w) => nowMs >= w.start && nowMs < w.end && !done.includes(w.key))
+  const manual = (ctl?.manualUntil || 0) > nowMs
+  const unlocked = (ctl?.unlockUntil || 0) > nowMs
+  const active = !!ctl && !unlocked && (manual || !!openWindow)
+
+  // Push rules to the Android service so locking keeps working when the app is closed.
+  const rulesKey = JSON.stringify([ctl?.blocked, ctl?.manualUntil, ctl?.unlockUntil, ctl?.prayerLock, ctl?.reason, windows.length, done.join()])
   useEffect(() => {
-    if (platform !== 'android') return
-    if (active && lock) Native.startLock({ until: lock.until, reason: lock.reason }).catch(() => {})
-    else Native.stopLock().catch(() => {})
-  }, [active, lock?.until]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!active || !lock) return null
+    if (!isChild || platform !== 'android' || !ctl) return
+    const rules: LockRules = {
+      enabled: !!(ctl.prayerLock || (ctl.manualUntil || 0) > Date.now()),
+      blocked: ctl.blocked || [],
+      manualUntil: ctl.manualUntil || 0,
+      unlockUntil: ctl.unlockUntil || 0,
+      windows: windows.map(({ start, end, key }) => ({ start, end, key })),
+      done,
+      reason: (ctl.manualUntil || 0) > Date.now() ? (ctl.reason || t('lockReasonBreak')) : t('lockReasonSalah'),
+    }
+    Native.setRules(rules).catch(() => {})
+  }, [rulesKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!isChild || !active || !user) return null
+  const due = openWindow?.prayer
+  const until = manual ? ctl!.manualUntil! : openWindow?.end || 0
   return (
     <div className="lock-screen">
-      <div>
-        <Star size={120} className="star-spin" />
-        <h1 style={{ color: '#fff', marginTop: 20 }}>{lock.reason}</h1>
-        <div style={{ fontSize: 54, fontWeight: 800, fontVariantNumeric: 'tabular-nums', marginTop: 10 }}>{fmtCountdown(lock.until - now.getTime())}</div>
-        <p style={{ opacity: 0.85, marginTop: 10 }}>Set by {lock.byName} · {t('lockedUntil')} {new Date(lock.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>
-        <p className="arabic" style={{ color: 'var(--yellow-200)', fontSize: 24, marginTop: 20 }}>إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا</p>
-        <p style={{ opacity: 0.8, fontSize: 13 }}>“Indeed, prayer has been decreed upon the believers at fixed times.” (4:103)</p>
+      <div style={{ maxWidth: 420 }}>
+        <Star size={110} className="star-spin" />
+        <h1 style={{ color: '#fff', marginTop: 16 }}>{manual ? (ctl?.reason || t('lockReasonBreak')) : `${t('lockReasonSalah')}: ${t(due!)}`}</h1>
+        {manual && <div style={{ fontSize: 52, fontWeight: 800, fontVariantNumeric: 'tabular-nums', marginTop: 8 }}>{fmtCountdown(until - nowMs)}</div>}
+        <p style={{ opacity: 0.85, marginTop: 8 }}>{manual ? 'Your parent set a screen break.' : 'Pray, then log it here to unlock your apps.'}</p>
+        <div className="stack" style={{ marginTop: 20 }}>
+          {due && !manual && <button className="btn accent" onClick={() => store.setStatus(user.uid, today, due, 'prayed', user)}>✅ I’ve prayed {t(due)}</button>}
+          <button className="btn ghost" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }} onClick={() => setAsk(true)}>🙋 {t('askUnlock')}</button>
+        </div>
+        <p className="arabic" style={{ color: 'var(--accent-200)', fontSize: 22, marginTop: 20 }}>إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا</p>
       </div>
+      <Sheet open={ask} onClose={() => setAsk(false)}>
+        <AskUnlock fid={user.familyId!} me={user} done={() => setAsk(false)} />
+      </Sheet>
     </div>
   )
 }

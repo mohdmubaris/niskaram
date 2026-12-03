@@ -1,7 +1,13 @@
 import type { Prayer } from './prayer'
 
 export type Status = 'jamaah' | 'prayed' | 'late' | 'missed'
-export type DayLog = Partial<Record<Prayer, Status>> & { fast?: boolean }
+export type DayLog = Partial<Record<Prayer, Status>> & {
+  fast?: boolean
+  /** when each prayer was logged (ms) */
+  at?: Partial<Record<Prayer, number>>
+  /** gratitude notes for the day */
+  shukr?: string[]
+}
 export type Role = 'adult' | 'parent' | 'child'
 
 export interface Profile {
@@ -16,6 +22,9 @@ export interface Profile {
   disabled?: boolean
   createdAt?: number
   sample?: boolean
+  /** share today's salah with the family (default true) */
+  share?: boolean
+  device?: 'android' | 'ios' | 'web'
 }
 
 export interface Family {
@@ -33,15 +42,51 @@ export interface Nudge {
   to: string
   text: string
   at: number
+  reply?: NudgeReply
+  repliedAt?: number
+}
+export type NudgeReply = 'prayed' | 'going' | 'dua'
+
+export interface Activity {
+  id: string
+  uid: string
+  name: string
+  avatar: string
+  prayer: Prayer
+  status: Status
+  at: number
 }
 
-export interface LockCommand {
+export interface AppInfo { pkg: string; label: string }
+
+/** Parental controls for one child, written by parents (rules) and by the child's phone (setup). */
+export interface Controls {
   childUid: string
-  until: number
+  /** set by the child's phone during one-time setup */
+  setupDone?: boolean
+  device?: 'android' | 'ios' | 'web'
+  apps?: AppInfo[]
+  /** set by parents */
+  blocked?: string[]
+  prayerLock?: boolean
+  graceMin?: number
+  manualUntil?: number
+  unlockUntil?: number
+  reason?: string
+  updatedBy?: string
+  updatedAt?: number
+}
+
+export interface UnlockRequest {
+  id: string
+  childUid: string
+  childName: string
   minutes: number
-  reason: string
-  by: string
-  byName: string
+  note: string
+  status: 'pending' | 'approved' | 'denied'
+  at: number
+  decidedBy?: string
+  decidedAt?: number
 }
 
 export interface Dua {
@@ -63,6 +108,7 @@ export interface Ayah {
 export interface AppContent {
   announcement?: string
   donationUrl?: string
+  shareUrl?: string
   extraDuas?: Dua[]
   extraAyahs?: Ayah[]
 }

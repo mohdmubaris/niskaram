@@ -1,14 +1,24 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon, Sheet, toast } from '../components/ui'
-import { useApp } from '../lib/app'
+import { ACCENTS, useApp } from '../lib/app'
+import { APP_NAME } from '../lib/brand'
 import { LANGS, useLang, useT } from '../lib/i18n'
 import { autoMadhab, autoMethod, METHOD_LABELS, type MethodKey } from '../lib/prayer'
 import { store } from '../lib/store'
-import { Native, platform } from '../lib/native'
+import { requestNotifications } from '../lib/native'
 import { LocationPicker } from './Onboarding'
 
 const AVATARS = ['🌙', '🌿', '⭐', '🌸', '🕌', '🌼', '🍃', '☀️', '🦋', '🐪', '📿', '🌻']
+
+async function shareApp(text: string, url?: string) {
+  const data = { title: APP_NAME, text, url: url || undefined }
+  try {
+    if (navigator.share) { await navigator.share(data); return }
+  } catch (e) { if ((e as Error).name === 'AbortError') return }
+  try { await navigator.clipboard.writeText(url ? `${text}\n${url}` : text); toast('Copied. Paste it in WhatsApp or anywhere 💚') }
+  catch { window.open(`https://wa.me/?text=${encodeURIComponent(url ? `${text}\n${url}` : text)}`, '_blank') }
+}
 
 export function More() {
   const t = useT()
@@ -40,8 +50,14 @@ export function More() {
         <div className="row"><Icon.heart /><h2 style={{ color: '#fff' }}>{t('donate')}</h2></div>
         <p style={{ marginTop: 8, opacity: 0.92, fontSize: 14 }}>{t('donateBody')}</p>
         {content.donationUrl
-          ? <a className="btn yellow" style={{ marginTop: 14, textDecoration: 'none' }} href={content.donationUrl} target="_blank" rel="noreferrer">🤲 Donate</a>
+          ? <a className="btn accent" style={{ marginTop: 14, textDecoration: 'none' }} href={content.donationUrl} target="_blank" rel="noreferrer">🤲 Donate</a>
           : <p className="chip glass" style={{ marginTop: 12 }}>{t('donateSoon')}</p>}
+      </div>
+
+      <div className="card share-card">
+        <div className="row"><span className="share-emoji">💚</span><h3 className="grow">{t('shareTitle')}</h3></div>
+        <p className="muted" style={{ marginTop: 8, fontSize: 14 }}>{t('shareBody')}</p>
+        <button className="btn" style={{ marginTop: 14 }} onClick={() => shareApp(t('shareMsg'), content.shareUrl)}>📤 {t('shareApp')}</button>
       </div>
 
       <div className="card">
@@ -60,17 +76,34 @@ export function More() {
             <option value="auto">{t('auto')}</option><option value="shafi">Shafi‘i / Maliki / Hanbali</option><option value="hanafi">Hanafi</option>
           </select>
         </label>
+        <div className="list-item"><span>🌗</span><b className="grow">{t('theme')}</b>
+          <div className="seg" style={{ width: 200 }}>{(['system', 'light', 'dark'] as const).map((m) => <button key={m} className={prefs.theme === m ? 'on' : ''} onClick={() => setPrefs({ theme: m })}>{t(m)}</button>)}</div>
+        </div>
+        <div className="list-item"><span>🎨</span><div className="grow"><b>{t('accent')}</b>
+          <div className="swatches" style={{ marginTop: 10 }}>{ACCENTS.map((a) => (
+            <button key={a.id} className={`swatch ${prefs.accent === a.id ? 'on' : ''}`} style={{ background: a.color, color: a.color }} aria-label={a.label} title={a.label} onClick={() => setPrefs({ accent: a.id })} />
+          ))}</div></div>
+        </div>
+      </div>
+
+      <div className="card">
+        <h3>{t('notifications')}</h3>
         <label className="list-item"><Icon.bell /><b className="grow">{t('reminder')}</b>
           <select className="input" style={{ width: 'auto', height: 40 }} value={prefs.reminderMin} onChange={(e) => setPrefs({ reminderMin: Number(e.target.value) })}>{[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m ? `${m} ${t('minutes')}` : 'Off'}</option>)}</select>
         </label>
-        {platform === 'android' && (
-          <button className="list-item" onClick={() => Native.openUsageAccessSettings().catch(() => {})}>
-            <Icon.lock /><div className="grow"><b>Screen-time lock permissions</b><p className="faint">Needed on a child’s phone: usage access, then “display over other apps”. Tap again for the second one.</p></div><span className="flip">›</span>
-          </button>
-        )}
-        <div className="list-item"><span>🎨</span><b className="grow">{t('theme')}</b>
-          <div className="seg" style={{ width: 200 }}>{(['system', 'light', 'dark'] as const).map((m) => <button key={m} className={prefs.theme === m ? 'on' : ''} onClick={() => setPrefs({ theme: m })}>{t(m)}</button>)}</div>
-        </div>
+        <label className="list-item"><span>🤲</span><div className="grow"><b>{t('checkAfter')}</b><p className="faint">{t('checkAfterHint')}</p></div>
+          <select className="input" style={{ width: 'auto', height: 40 }} value={prefs.checkAfterMin} onChange={(e) => setPrefs({ checkAfterMin: Number(e.target.value) })}>{[0, 10, 20, 30, 45, 60].map((m) => <option key={m} value={m}>{m ? t('afterMin').replace('{m}', String(m)) : 'Off'}</option>)}</select>
+        </label>
+        <label className="list-item"><span>💚</span><b className="grow">{t('shukrReminder')}</b>
+          {prefs.shukrOn && <input className="input" type="time" style={{ width: 112, height: 40, padding: '0 10px' }} value={prefs.shukrTime} onChange={(e) => setPrefs({ shukrTime: e.target.value || '21:00' })} />}
+          <input type="checkbox" className="switch" checked={prefs.shukrOn} onChange={(e) => setPrefs({ shukrOn: e.target.checked })} />
+        </label>
+        <label className="list-item"><span>☀️</span><b className="grow">{t('morningReminder')}</b>
+          <input type="checkbox" className="switch" checked={prefs.morningOn} onChange={(e) => setPrefs({ morningOn: e.target.checked })} />
+        </label>
+        <button className="list-item" onClick={async () => toast((await requestNotifications()) ? '✅ Notifications on' : 'Please allow notifications in your phone settings')}>
+          <span>🔔</span><b className="grow">Allow notifications</b><span className="flip">›</span>
+        </button>
       </div>
 
       {isAdmin && <Link to="/admin" className="btn ghost" style={{ textDecoration: 'none' }}>🛠️ {t('admin')}</Link>}

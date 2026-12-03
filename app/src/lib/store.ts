@@ -9,12 +9,13 @@ import {
   signInWithPopup, signOut as fbSignOut, updateProfile as fbUpdateProfile,
 } from 'firebase/auth'
 import {
-  addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, documentId, getCountFromServer, getDoc, getDocs, limit, onSnapshot,
+  addDoc, arrayRemove, arrayUnion, collection, doc, documentId, getCountFromServer, getDoc, getDocs, limit, onSnapshot,
   orderBy, query, setDoc, updateDoc, where,
 } from 'firebase/firestore'
 import { auth, cloudEnabled, fdb } from './firebase'
 import { dayKey, PRAYERS, type Prayer } from './prayer'
-import type { AppContent, DayLog, Family, LockCommand, Nudge, Profile, Role, Status } from './types'
+import { uid as newId } from './uid'
+import type { Activity, AppContent, Controls, DayLog, Family, Nudge, NudgeReply, Profile, Role, Status, UnlockRequest } from './types'
 
 type Unsub = () => void
 const AVATARS = ['🌙', '🌿', '⭐', '🌸', '🕌', '🌼', '🍃', '☀️']
@@ -41,8 +42,15 @@ const emit = () => listeners.forEach((f) => f())
 const watchLocal = (fn: () => void): Unsub => { listeners.add(fn); fn(); return () => listeners.delete(fn) }
 
 async function hash(s: string) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('niskaram:' + s))
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('')
+  const data = new TextEncoder().encode('niskaram:' + s)
+  if (globalThis.crypto?.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', data)
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('')
+  }
+  // Fallback for non-https pages (demo mode only): simple FNV-1a, never used for cloud accounts.
+  let h = 0x811c9dc5
+  for (const b of data) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0 }
+  return 'fnv' + h.toString(16)
 }
 
 function demoSession(): string | null {
@@ -75,18 +83,22 @@ export const store = {
   onUser(cb: (p: Profile | null) => void): Unsub {
     if (cloudEnabled && auth && fdb) {
       let unsubProfile: Unsub | null = null
+      let answered = false
+      const failsafe = setTimeout(() => { if (!answered) cb(null) }, 6000)
       const unsub = onAuthStateChanged(auth, async (u) => {
+        answered = true
+        clearTimeout(failsafe)
         unsubProfile?.()
         if (!u) return cb(null)
         const ref = doc(fdb!, 'users', u.uid)
-        const snap = await getDoc(ref)
-        if (!snap.exists()) {
+        const snap = await getDoc(ref).catch(() => null)
+        if (snap && !snap.exists()) {
           const p: Profile = { uid: u.uid, name: u.displayName || u.email?.split('@')[0] || 'Friend', email: u.email || '', role: 'adult', avatar: randomAvatar(), familyId: null, streak: 0, qada: 0, createdAt: Date.now() }
           await setDoc(ref, p)
         }
         unsubProfile = onSnapshot(ref, (s) => cb(s.exists() ? (s.data() as Profile) : null))
       })
-      return () => { unsub(); unsubProfile?.() }
+      return () => { clearTimeout(failsafe); unsub(); unsubProfile?.() }
     }
     return watchLocal(() => {
       const uid = demoSession()
@@ -105,7 +117,7 @@ export const store = {
     const accounts = L.get<Record<string, { uid: string; pw: string }>>('accounts', {})
     const key = email.trim().toLowerCase()
     if (accounts[key]) throw new Error('auth/email-already-in-use')
-    const uid = 'local-' + crypto.randomUUID()
+    const uid = 'local-' + newId()
     accounts[key] = { uid, pw: await hash(password) }
     const users = L.get<Record<string, Profile>>('users', {})
     users[uid] = { uid, name, email: key, role: 'adult', avatar: randomAvatar(), familyId: null, streak: 0, qada: 0, createdAt: Date.now() }
@@ -158,22 +170,38 @@ export const store = {
     return watchLocal(() => cb(L.get<Record<string, DayLog>>('days', {})[`${uid}/${key}`] || {}))
   },
 
-  async setStatus(uid: string, key: string, prayer: Prayer | 'fast', status: Status | boolean | null) {
+  async setStatus(uid: string, key: string, prayer: Prayer | 'fast', status: Status | boolean | null, me?: Profile) {
+    const apply = (cur: DayLog) => {
+      const next = { ...cur, at: { ...(cur.at || {}) } } as DayLog & Record<string, unknown>
+      if (status === null) { delete next[prayer]; if (prayer !== 'fast') delete next.at![prayer] }
+      else { (next as Record<string, unknown>)[prayer] = status; if (prayer !== 'fast') next.at![prayer] = Date.now() }
+      return next as DayLog
+    }
     if (cloudEnabled && fdb) {
       const ref = doc(fdb, 'users', uid, 'days', key)
       const snap = await getDoc(ref)
-      const cur = { ...((snap.data() as DayLog) || {}) } as Record<string, unknown>
-      if (status === null) delete cur[prayer]; else cur[prayer] = status
-      await setDoc(ref, cur)
+      await setDoc(ref, apply((snap.data() as DayLog) || {}))
     } else {
       const days = L.get<Record<string, DayLog>>('days', {})
-      const cur = { ...(days[`${uid}/${key}`] || {}) } as Record<string, unknown>
-      if (status === null) delete cur[prayer]; else cur[prayer] = status
-      days[`${uid}/${key}`] = cur as DayLog
+      days[`${uid}/${key}`] = apply(days[`${uid}/${key}`] || {})
       L.set('days', days); emit()
+    }
+    if (me?.familyId && me.share !== false && prayer !== 'fast' && typeof status === 'string') {
+      store.addActivity(me.familyId, { uid, name: me.name, avatar: me.avatar, prayer, status, at: Date.now() }).catch(() => {})
     }
     const streak = await store.computeStreak(uid)
     await store.updateProfile(uid, { streak })
+  },
+
+  async addShukr(uid: string, key: string, text: string) {
+    if (cloudEnabled && fdb) {
+      await setDoc(doc(fdb, 'users', uid, 'days', key), { shukr: arrayUnion(text) }, { merge: true })
+      return
+    }
+    const days = L.get<Record<string, DayLog>>('days', {})
+    const cur = days[`${uid}/${key}`] || {}
+    days[`${uid}/${key}`] = { ...cur, shukr: [...(cur.shukr || []), text] }
+    L.set('days', days); emit()
   },
 
   async history(uid: string, days = 35): Promise<Record<string, DayLog>> {
@@ -213,7 +241,7 @@ export const store = {
       await updateDoc(doc(fdb, 'users', me.uid), { familyId: ref.id, role: me.role === 'child' ? 'adult' : me.role })
       return fam
     }
-    const id = 'fam-' + crypto.randomUUID().slice(0, 8)
+    const id = 'fam-' + newId().slice(0, 8)
     const fams = L.get<Record<string, Family>>('families', {})
     const fam: Family = { id, name, code, ownerUid: me.uid, members: seedSampleFamily(id, me.uid) }
     fams[id] = fam; L.set('families', fams)
@@ -275,7 +303,23 @@ export const store = {
   async sendNudge(fid: string, n: Omit<Nudge, 'id' | 'at'>) {
     if (cloudEnabled && fdb) { await addDoc(collection(fdb, 'families', fid, 'nudges'), { ...n, at: Date.now() }); return }
     const all = L.get<Nudge[]>('nudges.' + fid, [])
-    all.unshift({ ...n, id: crypto.randomUUID(), at: Date.now() }); L.set('nudges.' + fid, all.slice(0, 50)); emit()
+    all.unshift({ ...n, id: newId(), at: Date.now() }); L.set('nudges.' + fid, all.slice(0, 50)); emit()
+  },
+
+  async saveToken(uid: string, token: string, platform: string) {
+    if (!(cloudEnabled && fdb)) return
+    await setDoc(doc(fdb, 'users', uid, 'tokens', token), { platform, at: Date.now() })
+  },
+
+  async getRequest(fid: string, id: string): Promise<UnlockRequest | null> {
+    if (cloudEnabled && fdb) { const s = await getDoc(doc(fdb, 'families', fid, 'requests', id)); return s.exists() ? { ...(s.data() as UnlockRequest), id } : null }
+    return L.get<UnlockRequest[]>('requests.' + fid, []).find((r) => r.id === id) || null
+  },
+
+  async replyNudge(fid: string, id: string, reply: NudgeReply) {
+    if (cloudEnabled && fdb) { await updateDoc(doc(fdb, 'families', fid, 'nudges', id), { reply, repliedAt: Date.now() }); return }
+    const all = L.get<Nudge[]>('nudges.' + fid, [])
+    L.set('nudges.' + fid, all.map((n) => (n.id === id ? { ...n, reply, repliedAt: Date.now() } : n))); emit()
   },
 
   watchNudges(fid: string, cb: (n: Nudge[]) => void): Unsub {
@@ -286,26 +330,63 @@ export const store = {
     return watchLocal(() => cb(L.get<Nudge[]>('nudges.' + fid, [])))
   },
 
-  /* ---------------- parental lock ---------------- */
-  async setLock(fid: string, cmd: LockCommand | { childUid: string; clear: true }) {
-    if (cloudEnabled && fdb) {
-      const ref = doc(fdb, 'families', fid, 'locks', cmd.childUid)
-      if ('clear' in cmd) await deleteDoc(ref); else await setDoc(ref, cmd)
-      return
-    }
-    const locks = L.get<Record<string, LockCommand>>('locks.' + fid, {})
-    if ('clear' in cmd) delete locks[cmd.childUid]; else locks[cmd.childUid] = cmd
-    L.set('locks.' + fid, locks); emit()
+  /* ---------------- family activity ---------------- */
+  async addActivity(fid: string, a: Omit<Activity, 'id'>) {
+    if (cloudEnabled && fdb) { await addDoc(collection(fdb, 'families', fid, 'activity'), a); return }
+    const all = L.get<Activity[]>('activity.' + fid, [])
+    all.unshift({ ...a, id: newId() }); L.set('activity.' + fid, all.slice(0, 60)); emit()
   },
 
-  watchLocks(fid: string, cb: (l: Record<string, LockCommand>) => void): Unsub {
+  watchActivity(fid: string, cb: (a: Activity[]) => void): Unsub {
     if (cloudEnabled && fdb) {
-      return onSnapshot(collection(fdb, 'families', fid, 'locks'), (s) => {
-        const out: Record<string, LockCommand> = {}
-        s.forEach((d) => (out[d.id] = d.data() as LockCommand)); cb(out)
-      })
+      return onSnapshot(query(collection(fdb, 'families', fid, 'activity'), orderBy('at', 'desc'), limit(25)), (s) =>
+        cb(s.docs.map((d) => ({ ...(d.data() as Activity), id: d.id }))), () => cb([]))
     }
-    return watchLocal(() => cb(L.get<Record<string, LockCommand>>('locks.' + fid, {})))
+    return watchLocal(() => cb(L.get<Activity[]>('activity.' + fid, [])))
+  },
+
+  /* ---------------- parental controls ---------------- */
+  async setControls(fid: string, childUid: string, patch: Partial<Controls>) {
+    const data = { ...patch, childUid, updatedAt: Date.now() }
+    if (cloudEnabled && fdb) { await setDoc(doc(fdb, 'families', fid, 'controls', childUid), data, { merge: true }); return }
+    const all = L.get<Record<string, Controls>>('controls.' + fid, {})
+    all[childUid] = { ...(all[childUid] || { childUid }), ...data }
+    L.set('controls.' + fid, all); emit()
+  },
+
+  watchControls(fid: string, cb: (c: Record<string, Controls>) => void): Unsub {
+    if (cloudEnabled && fdb) {
+      return onSnapshot(collection(fdb, 'families', fid, 'controls'), (s) => {
+        const out: Record<string, Controls> = {}
+        s.forEach((d) => (out[d.id] = d.data() as Controls)); cb(out)
+      }, () => cb({}))
+    }
+    return watchLocal(() => cb(L.get<Record<string, Controls>>('controls.' + fid, {})))
+  },
+
+  async requestUnlock(fid: string, r: Omit<UnlockRequest, 'id' | 'status' | 'at'>) {
+    const data = { ...r, status: 'pending' as const, at: Date.now() }
+    if (cloudEnabled && fdb) { await addDoc(collection(fdb, 'families', fid, 'requests'), data); return }
+    const all = L.get<UnlockRequest[]>('requests.' + fid, [])
+    all.unshift({ ...data, id: newId() }); L.set('requests.' + fid, all.slice(0, 40)); emit()
+  },
+
+  watchRequests(fid: string, cb: (r: UnlockRequest[]) => void): Unsub {
+    if (cloudEnabled && fdb) {
+      return onSnapshot(query(collection(fdb, 'families', fid, 'requests'), orderBy('at', 'desc'), limit(20)), (s) =>
+        cb(s.docs.map((d) => ({ ...(d.data() as UnlockRequest), id: d.id }))), () => cb([]))
+    }
+    return watchLocal(() => cb(L.get<UnlockRequest[]>('requests.' + fid, [])))
+  },
+
+  async decideRequest(fid: string, req: UnlockRequest, approve: boolean, by: string) {
+    const patch = { status: approve ? 'approved' : 'denied', decidedBy: by, decidedAt: Date.now() } as const
+    if (cloudEnabled && fdb) await updateDoc(doc(fdb, 'families', fid, 'requests', req.id), patch)
+    else {
+      const all = L.get<UnlockRequest[]>('requests.' + fid, []).map((r) => (r.id === req.id ? { ...r, ...patch } : r))
+      L.set('requests.' + fid, all); emit()
+    }
+    if (approve) await store.setControls(fid, req.childUid, { unlockUntil: Date.now() + req.minutes * 60000, updatedBy: by })
   },
 
   /* ---------------- content & admin ---------------- */

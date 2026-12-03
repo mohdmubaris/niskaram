@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "419695657901",
+    "project_id": "niskaram-78425",
+    "storage_bucket": "niskaram-78425.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:419695657901:android:0ab4fb00bdeb6d63181724",
+        "android_client_info": {
+          "package_name": "app.niskaram"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "419695657901-78t3ebn091hrvgho4bj84ichgrnpnbtq.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyByRVn4wKl6mDlMvHJmeEEA5jTfrJftU50"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "419695657901-78t3ebn091hrvgho4bj84ichgrnpnbtq.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
