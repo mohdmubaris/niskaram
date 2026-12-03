@@ -9,6 +9,20 @@ service cloud.firestore {
       return signedIn() && other.familyId != null && other.familyId == me().familyId;
     }
     function inFamily(fid) { return signedIn() && me().familyId == fid; }
+    // A child in a family can't change their role or sharing, and can only clear familyId
+    // after they have been removed from the family (which needs a parent's approval).
+    function childStaysInFamily(uid) {
+      let before = resource.data;
+      let after = request.resource.data;
+      return before.get('role', '') != 'child' || before.get('familyId', null) == null || (
+        after.get('role', '') == 'child' && after.get('share', true) == before.get('share', true) &&
+        (after.get('familyId', null) == before.familyId ||
+          !(uid in get(/databases/$(database)/documents/families/$(before.familyId)).data.members)));
+    }
+    function leaveApproved(fid) {
+      let path = /databases/$(database)/documents/families/$(fid)/requests/$('leave_' + request.auth.uid);
+      return exists(path) && get(path).data.status == 'approved';
+    }
 
     // Only the owner (listed in /admins, added by hand in the Firebase console) can manage everything.
     match /admins/{uid} { allow read: if signedIn() && request.auth.uid == uid; allow write: if false; }
@@ -18,7 +32,8 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid && !('disabled' in request.resource.data);
       // Users can't un-suspend themselves; admins can edit anyone.
       allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
-        && request.resource.data.get('disabled', false) == resource.data.get('disabled', false));
+        && request.resource.data.get('disabled', false) == resource.data.get('disabled', false)
+        && childStaysInFamily(uid));
       allow delete: if isAdmin();
 
       // Family can see salah if the person shares it (Family tab > Share my salah). Children always share.
@@ -50,7 +65,9 @@ service cloud.firestore {
         resource.data.ownerUid == request.auth.uid || isAdmin() ||
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']) &&
           request.resource.data.members.toSet().difference(resource.data.members.toSet()).hasOnly([request.auth.uid]) &&
-          resource.data.members.toSet().difference(request.resource.data.members.toSet()).hasOnly([request.auth.uid])));
+          resource.data.members.toSet().difference(request.resource.data.members.toSet()).hasOnly([request.auth.uid]) &&
+          // children leave only with a parent's approval
+          (me().role != 'child' || request.resource.data.members.hasAll(resource.data.members) || leaveApproved(fid))));
       allow delete: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
 
       match /nudges/{id} {
@@ -77,7 +94,9 @@ service cloud.firestore {
         allow read: if inFamily(fid);
         allow create: if inFamily(fid) && request.resource.data.childUid == request.auth.uid
           && request.resource.data.status == 'pending';
-        allow update: if inFamily(fid) && me().role != 'child';
+        allow update: if inFamily(fid) && (me().role != 'child'
+          // a child may ask again after a "not now"
+          || (resource.data.childUid == request.auth.uid && request.resource.data.status == 'pending'));
       }
     }
 

@@ -163,7 +163,8 @@ export function FamilyPage() {
   const isChild = user.role === 'child'
   const myCtl = controls[user.uid]
   const pending = requests.filter((r) => r.status === 'pending')
-  const myReqs = requests.filter((r) => r.childUid === user.uid).slice(0, 3)
+  const myReqs = requests.filter((r) => r.childUid === user.uid && r.type !== 'leave').slice(0, 3)
+  const leaveReq = requests.find((r) => r.id === 'leave_' + user.uid)
   const mine = nudges.filter((n) => n.to === user.uid || n.from === user.uid).slice(0, 6)
   const nameOf = (uid: string) => members.find((m) => m.uid === uid)?.name || ''
 
@@ -187,7 +188,7 @@ export function FamilyPage() {
           <h3>🙋 {t('requests')}</h3>
           {pending.map((r) => (
             <div key={r.id} className="list-item" style={{ flexWrap: 'wrap' }}>
-              <div className="grow"><b>{r.childName}</b> wants {r.minutes} min<p className="faint">{r.note || 'No message'} · {ago(r.at)}</p></div>
+              <div className="grow"><b>{r.childName}</b> {r.type === 'leave' ? 'asks to leave the family' : `wants ${r.minutes} min`}<p className="faint">{r.note || 'No message'} · {ago(r.at)}</p></div>
               <button className="btn small" onClick={() => store.decideRequest(fam.id, r, true, user.uid).then(() => toast('Approved'))}>{t('approve')}</button>
               <button className="btn ghost small" onClick={() => store.decideRequest(fam.id, r, false, user.uid)}>{t('deny')}</button>
             </div>
@@ -236,7 +237,15 @@ export function FamilyPage() {
         <input type="checkbox" className="switch" checked={user.share !== false} onChange={(e) => store.updateProfile(user.uid, { share: e.target.checked })} />
       </label>}
 
-      <button className="btn danger" style={{ marginTop: 28 }} onClick={() => setLeaving(true)}>{t('leave')}</button>
+      {isChild && leaveReq?.status !== 'approved' ? (
+        <div className="card tight row" style={{ marginTop: 28 }}>
+          <span style={{ fontSize: 22 }}>🔐</span>
+          <div className="grow"><b>{t('leave')}</b><p className="faint">{leaveReq?.status === 'pending' ? 'Waiting for your parent to answer…' : leaveReq?.status === 'denied' ? 'Your parent said not now.' : 'Children need a parent’s permission to leave.'}</p></div>
+          <button className="btn ghost small" disabled={leaveReq?.status === 'pending'} onClick={() => store.requestLeave(fam.id, user, '').then(() => toast('Asked your parents 🤲'))}>Ask</button>
+        </div>
+      ) : (
+        <button className="btn danger" style={{ marginTop: 28 }} onClick={() => setLeaving(true)}>{t('leave')}{isChild ? ' (allowed)' : ''}</button>
+      )}
       <Sheet open={leaving} onClose={() => setLeaving(false)}>
         <div className="stack center">
           <h2>{t('leave')}?</h2>

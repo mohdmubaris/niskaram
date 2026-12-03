@@ -371,6 +371,15 @@ export const store = {
     all.unshift({ ...data, id: newId() }); L.set('requests.' + fid, all.slice(0, 40)); emit()
   },
 
+  /** A child asks the parents for permission to leave the family. */
+  async requestLeave(fid: string, me: Profile, note: string) {
+    const id = 'leave_' + me.uid
+    const data: UnlockRequest = { id, childUid: me.uid, childName: me.name, minutes: 0, note, status: 'pending', type: 'leave', at: Date.now() }
+    if (cloudEnabled && fdb) { const { id: _id, ...rest } = data; void _id; await setDoc(doc(fdb, 'families', fid, 'requests', id), rest); return }
+    const all = L.get<UnlockRequest[]>('requests.' + fid, []).filter((r) => r.id !== id)
+    all.unshift(data); L.set('requests.' + fid, all); emit()
+  },
+
   watchRequests(fid: string, cb: (r: UnlockRequest[]) => void): Unsub {
     if (cloudEnabled && fdb) {
       return onSnapshot(query(collection(fdb, 'families', fid, 'requests'), orderBy('at', 'desc'), limit(20)), (s) =>
@@ -386,7 +395,7 @@ export const store = {
       const all = L.get<UnlockRequest[]>('requests.' + fid, []).map((r) => (r.id === req.id ? { ...r, ...patch } : r))
       L.set('requests.' + fid, all); emit()
     }
-    if (approve) await store.setControls(fid, req.childUid, { unlockUntil: Date.now() + req.minutes * 60000, updatedBy: by })
+    if (approve && req.type !== 'leave') await store.setControls(fid, req.childUid, { unlockUntil: Date.now() + req.minutes * 60000, updatedBy: by })
   },
 
   /* ---------------- content & admin ---------------- */

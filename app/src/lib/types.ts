@@ -84,6 +84,8 @@ export interface UnlockRequest {
   minutes: number
   note: string
   status: 'pending' | 'approved' | 'denied'
+  /** 'leave' = a child asking to leave the family (doc id leave_<uid>) */
+  type?: 'unlock' | 'leave'
   at: number
   decidedBy?: string
   decidedAt?: number

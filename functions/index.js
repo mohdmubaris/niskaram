@@ -67,7 +67,8 @@ exports.onUnlockRequest = onDocumentCreated('families/{fid}/requests/{id}', asyn
   const parents = people.filter((p) => p.uid !== r.childUid && p.role !== 'child').map((p) => p.uid)
   await push(parents, {
     kind: 'request', fid: e.params.fid, id: e.params.id,
-    title: `🙏 ${r.childName} asks for ${r.minutes} minutes`, body: r.note || 'Tap Allow to unlock their apps for a while.',
+    title: r.type === 'leave' ? `🔐 ${r.childName} asks to leave the family` : `🙏 ${r.childName} asks for ${r.minutes} minutes`,
+    body: r.note || (r.type === 'leave' ? 'Tap Allow only if you agree.' : 'Tap Allow to unlock their apps for a while.'),
   })
 })
 
@@ -77,8 +78,9 @@ exports.onUnlockDecision = onDocumentUpdated('families/{fid}/requests/{id}', asy
   if (before.status !== 'pending' || r.status === 'pending') return
   await push([r.childUid], {
     kind: 'info', fid: e.params.fid, id: e.params.id,
-    title: r.status === 'approved' ? `✅ ${r.minutes} minutes allowed` : '✋ Not right now',
-    body: r.status === 'approved' ? 'Enjoy, and don’t forget your next salah 🤍' : 'Pray first, then ask again 🤲',
+    title: r.type === 'leave' ? (r.status === 'approved' ? '✅ You may leave the family' : '✋ Your parent said not now')
+      : r.status === 'approved' ? `✅ ${r.minutes} minutes allowed` : '✋ Not right now',
+    body: r.type === 'leave' ? 'Open SalahMate to continue.' : r.status === 'approved' ? 'Enjoy, and don’t forget your next salah 🤍' : 'Pray first, then ask again 🤲',
   })
 })
 
