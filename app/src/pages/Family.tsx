@@ -49,7 +49,11 @@ function MemberCard({ m, me, fam, ctl, onNudge, onControls }: { m: Profile; me: 
             {m.uid === fam.ownerUid && <span className="chip" style={{ padding: '2px 8px' }}>★</span>}
             {locked && <span className="chip" style={{ padding: '2px 8px' }}>🔒</span>}
           </div>
-          <div className="faint">{t(m.role === 'child' ? 'roleChild' : m.role === 'parent' ? 'roleParent' : 'roleAdult')} · 🔥 {m.streak || 0}{hidden ? '' : ` · ${countDone(log)}/5`}</div>
+          <div className="faint">{!isMe && me.role !== 'child' ? (
+            <select className="role-pick" value={m.role} aria-label="Role" onChange={(e) => store.setMemberRole(m.uid, e.target.value as Role).then(() => toast('Role updated')).catch(() => toast('Could not change the role'))}>
+              <option value="adult">{t('roleAdult')}</option><option value="parent">{t('roleParent')}</option><option value="child">{t('roleChild')}</option>
+            </select>
+          ) : t(m.role === 'child' ? 'roleChild' : m.role === 'parent' ? 'roleParent' : 'roleAdult')} · 🔥 {m.streak || 0}{hidden ? '' : ` · ${countDone(log)}/5`}</div>
         </div>
         {!isMe && <button className="icon-btn" onClick={onNudge} aria-label={t('nudge')}><Icon.bell /></button>}
       </div>
@@ -145,7 +149,8 @@ export function FamilyPage() {
           <>
             <label className="field"><span>{t('inviteCode')}</span><input className="input code" style={{ fontSize: 22, textTransform: 'uppercase' }} maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} /></label>
             <div className="field"><span>{t('iAm')}</span>
-              <div className="seg">{(['adult', 'parent', 'child'] as Role[]).map((r) => <button key={r} className={role === r ? 'on' : ''} onClick={() => setRole(r)}>{t(r === 'adult' ? 'roleAdult' : r === 'parent' ? 'roleParent' : 'roleChild')}</button>)}</div>
+              <div className="seg">{(['adult', 'parent'] as Role[]).map((r) => <button key={r} className={role === r ? 'on' : ''} onClick={() => setRole(r)}>{t(r === 'adult' ? 'roleAdult' : r === 'parent' ? 'roleParent' : 'roleChild')}</button>)}</div>
+              <p className="faint" style={{ marginTop: 6 }}>Joining as a child? Join, and a parent will set you as a child from their phone.</p>
             </div>
           </>
         )}

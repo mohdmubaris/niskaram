@@ -33,7 +33,11 @@ service cloud.firestore {
       // Users can't un-suspend themselves; admins can edit anyone.
       allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
         && request.resource.data.get('disabled', false) == resource.data.get('disabled', false)
-        && childStaysInFamily(uid));
+        && childStaysInFamily(uid))
+        // A parent/adult in the same family may change only a member's role (e.g. set them as a child).
+        || (signedIn() && request.auth.uid != uid && sameFamily(uid) && me().role != 'child'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+            && request.resource.data.role in ['adult', 'parent', 'child']);
       allow delete: if isAdmin();
 
       // Family can see salah if the person shares it (Family tab > Share my salah). Children always share.

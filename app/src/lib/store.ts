@@ -249,6 +249,13 @@ export const store = {
     return fam
   },
 
+  /** A parent/adult sets a family member's role (e.g. marks them as a child). */
+  async setMemberRole(uid: string, role: Role) {
+    if (cloudEnabled && fdb) { await updateDoc(doc(fdb, 'users', uid), { role }); return }
+    const users = L.get<Record<string, Profile>>('users', {})
+    if (users[uid]) { users[uid].role = role; L.set('users', users); emit() }
+  },
+
   async joinFamily(me: Profile, code: string, role: Role) {
     code = code.trim().toUpperCase()
     if (cloudEnabled && fdb) {
