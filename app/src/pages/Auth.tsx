@@ -38,6 +38,7 @@ const ERR: Record<string, string> = {
   'auth/popup-closed-by-user': 'Sign in was cancelled.',
   'auth/too-many-requests': 'Too many tries. Please wait a moment.',
   'auth/missing-password': 'Please enter your password.',
+  'auth/timeout': 'This is taking too long. Check your connection and try again.',
   'auth/missing-email': 'Please enter your email.',
   'auth/network-request-failed': 'No connection. Check your internet and try again.',
   'auth/unauthorized-domain': 'Google / Apple sign in doesn’t work on this test link. Please use email and password here, or use the app.',
@@ -70,8 +71,10 @@ export function AuthPage() {
     setErr(''); setOk(''); setBusy(true)
     try {
       if (remember) localStorage.setItem('nk.lastEmail', email); else localStorage.removeItem('nk.lastEmail')
-      if (mode === 'signup') await store.signUp(name.trim() || 'Friend', email.trim(), pw, remember)
-      else if (mode === 'signin') await store.signIn(email.trim(), pw, remember)
+      // Never spin forever: give up after 25 s with a clear message.
+      const timeout = new Promise<never>((_, rej) => setTimeout(() => rej(Object.assign(new Error('timeout'), { code: 'auth/timeout' })), 25000))
+      if (mode === 'signup') await Promise.race([store.signUp(name.trim() || 'Friend', email.trim(), pw, remember), timeout])
+      else if (mode === 'signin') await Promise.race([store.signIn(email.trim(), pw, remember), timeout])
       else { await store.resetPassword(email.trim()); setOk(t('resetSent')) }
     } catch (x) { setErr(errText(x)) } finally { setBusy(false) }
   }
