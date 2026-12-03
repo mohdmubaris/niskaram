@@ -401,8 +401,36 @@ body::after { bottom: -40vmax; left: -30vmax; background: radial-gradient(circle
 .greet { font-size: 24px; margin-top: 2px; }
 .wave { display: inline-block; animation: wave 2.6s ease-in-out 0.6s 2; transform-origin: 70% 70%; }
 @keyframes wave { 15% { transform: rotate(14deg); } 30% { transform: rotate(-8deg); } 45% { transform: rotate(12deg); } 60% { transform: rotate(0); } }
-.hero-next { padding: 20px 20px 24px; }
-.day-arc { width: 100%; height: auto; margin: 4px 0 -36px; overflow: visible; }
+.hero-next { padding: 16px 18px 18px; }
+.day-arc { width: 100%; height: auto; margin: 2px 0 -46px; overflow: visible; opacity: 0.95; }
+.hx-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.hx-top .chip { padding: 5px 10px; font-weight: 600; }
+.hx-top .chip svg { width: 14px; height: 14px; }
+.hx-done {
+  width: 46px; height: 46px; border-radius: 50%; display: grid; grid-auto-flow: column; align-content: center; justify-content: center; align-items: baseline;
+  position: relative; flex-shrink: 0; font-size: 15px; line-height: 1;
+  background: conic-gradient(var(--accent) var(--p, 0deg), rgba(255, 255, 255, 0.18) 0);
+}
+.hx-done::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: rgba(10, 60, 38, 0.55); }
+.hx-done b, .hx-done small { position: relative; }
+.hx-done small { font-size: 10px; opacity: 0.75; font-weight: 600; }
+.hx-main { text-align: center; position: relative; }
+.hx-kicker { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.85; }
+.hx-name { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 38px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin-top: 4px; animation: reveal 0.7s both; }
+.hx-name span { font-size: 26px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.2)); }
+.hx-at { font-size: 14px; font-weight: 600; opacity: 0.8; margin-top: 2px; }
+.hx-count { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+.hx-tile {
+  min-width: 64px; padding: 9px 8px 7px; border-radius: 16px; text-align: center;
+  background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.18); backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15); animation: rise 0.5s calc(var(--i) * 0.08s) both;
+}
+.hx-tile b { display: block; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; line-height: 1; animation: tick 0.35s ease-out; }
+.hx-tile small { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.7; margin-top: 4px; }
+.hx-tile:last-child b { color: var(--accent); }
+@keyframes tick { from { opacity: 0.35; transform: translateY(-4px); } }
+.hx-progress { height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.15); margin-top: 16px; overflow: hidden; }
+.hx-progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.6), var(--accent)); box-shadow: 0 0 12px var(--accent); transition: width 1s linear; }
 .sun-dot { filter: drop-shadow(0 0 10px var(--accent)); animation: sunPulse 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes sunPulse { 50% { transform: scale(1.25); opacity: 0.85; } }
 .next-block { text-align: center; position: relative; }

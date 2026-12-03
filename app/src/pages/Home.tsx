@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { createPortal } from 'react-dom'
-import { Confetti, HomeSkeleton, Icon, PRAYER_EMOJI, Ring, toast } from '../components/ui'
+import { Confetti, HomeSkeleton, Icon, PRAYER_EMOJI, toast } from '../components/ui'
 import { ayahForToday } from '../data/duas'
 import { useApp } from '../lib/app'
 import { useLang, useT } from '../lib/i18n'
 import { cancelPrayerCheck, pushWidgetData, scheduleNotifications } from '../lib/native'
-import { dayKey, fmtClock, fmtCountdown, fmtTime, getTimes, hijriDate, nextPrayer, PRAYERS, type DayTimes, type Prayer } from '../lib/prayer'
+import { dayKey, fmtCountdown, fmtTime, getTimes, hijriDate, nextPrayer, PRAYERS, type DayTimes, type Prayer } from '../lib/prayer'
 import { countDone, store } from '../lib/store'
 import type { DayLog, Status } from '../lib/types'
 import { getWeather, type Weather } from '../lib/weather'
@@ -51,6 +51,26 @@ function DayArc({ times, now }: { times: DayTimes; now: Date }) {
       })}
       <circle cx={n.x} cy={n.y} r="9" fill="var(--accent)" className="sun-dot" />
     </svg>
+  )
+}
+
+/** Share of the wait between the last prayer and the next one that has passed. */
+function sincePrev(times: DayTimes, next: Date, now: Date) {
+  const past = PRAYERS.map((p) => times.times[p].getTime()).filter((x) => x <= now.getTime())
+  const prev = past.length ? past[past.length - 1] : times.times.isha.getTime() - 86400000
+  return Math.min(1, Math.max(0, (now.getTime() - prev) / Math.max(1, next.getTime() - prev)))
+}
+
+/** Hours, minutes and seconds as three small glass tiles. */
+function Countdown({ ms }: { ms: number }) {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  const parts: [number, string][] = [[Math.floor(s / 3600), 'h'], [Math.floor(s / 60) % 60, 'm'], [s % 60, 's']]
+  return (
+    <div className="hx-count" aria-live="off" aria-label={`${parts[0][0]}h ${parts[1][0]}m`}>
+      {parts.map(([v, u], i) => (
+        <div key={u} className="hx-tile" style={{ ['--i' as string]: i }}><b key={v}>{String(v).padStart(2, '0')}</b><small>{u}</small></div>
+      ))}
+    </div>
   )
 }
 
@@ -134,20 +154,20 @@ export function Home() {
       )}
 
       <div className="hero hero-next">
-        <div className="row between" style={{ alignItems: 'flex-start' }}>
-          <div className="row" style={{ gap: 6, opacity: 0.92, fontSize: 13, flexWrap: 'wrap' }}>
-            <Icon.pin /> {place.city || `${place.lat.toFixed(2)}, ${place.lng.toFixed(2)}`}
-            <WeatherChip w={weather} />
-          </div>
-          <Ring value={done} max={5} label={t('ofFive')} />
+        <div className="hx-top">
+          <span className="chip glass"><Icon.pin /> {place.city || `${place.lat.toFixed(2)}, ${place.lng.toFixed(2)}`}</span>
+          <WeatherChip w={weather} />
+          <span className="grow" />
+          <span className="hx-done" title={`${done} ${t('ofFive')}`} style={{ ['--p' as string]: `${done * 72}deg` }}><b>{done}</b><small>/5</small></span>
         </div>
         <DayArc times={times} now={now} />
-        <div className="next-block">
-          <div className="chip glass"><span className="live-dot" /> {t('nextPrayer')}</div>
-          <div className="next-name">{t(np.next)}</div>
-          <div className="countdown" aria-live="polite">{fmtClock(left)}</div>
-          <div style={{ opacity: 0.9 }}>{fmtTime(np.at, lang)}{nextIsToday ? '' : ' · tomorrow'}</div>
+        <div className="hx-main">
+          <div className="hx-kicker"><span className="live-dot" /> {t('nextPrayer')}</div>
+          <div className="hx-name" key={np.next}><span>{PRAYER_EMOJI[np.next]}</span>{t(np.next)}</div>
+          <div className="hx-at">{fmtTime(np.at, lang)}{nextIsToday ? '' : ' · tomorrow'}</div>
         </div>
+        <Countdown ms={left} />
+        <div className="hx-progress" aria-hidden><i style={{ width: `${Math.round(sincePrev(times, np.at, now) * 100)}%` }} /></div>
       </div>
 
       {done === 5 ? <div className="card soft center pop-in" style={{ fontWeight: 700 }}>{t('allDone')}</div> : <p className="faint center">{t('tapToLog')}</p>}
