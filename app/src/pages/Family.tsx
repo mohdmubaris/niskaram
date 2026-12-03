@@ -6,6 +6,8 @@ import { Native, platform, type LockRules } from '../lib/native'
 import { dayKey, fmtCountdown, fmtTime, getTimes, nextPrayer, PRAYERS, type Prayer } from '../lib/prayer'
 import { countDone, store } from '../lib/store'
 import { replyText } from './NudgeInbox'
+import { NudgeComposer } from '../components/NudgeComposer'
+import { FamilyRace } from '../components/Rewards'
 import type { Activity, Controls, DayLog, Family as Fam, Nudge, Profile, Role, UnlockRequest } from '../lib/types'
 import { useNow } from './Home'
 
@@ -206,6 +208,8 @@ export function FamilyPage() {
         <MemberCard key={m.uid} m={m} me={user} fam={fam} ctl={controls[m.uid]} onNudge={() => setNudgeTo(m)} onControls={() => setCtlFor(m)} />
       ))}
 
+      {members.length > 1 && <FamilyRace members={members} me={user.uid} />}
+
       {activity.length > 0 && (
         <div className="card">
           <h3>Activity</h3>
@@ -227,7 +231,8 @@ export function FamilyPage() {
               <span style={{ fontSize: 20 }}>{n.from === user.uid ? '📤' : '💌'}</span>
               <div className="grow">
                 <b>{n.from === user.uid ? `To ${nameOf(n.to)}` : n.fromName}</b>
-                <p className="muted" style={{ fontSize: 14 }}>{n.text}</p>
+                {n.text !== '🎤 Voice note' && <p className="muted" style={{ fontSize: 14 }}>{n.text}</p>}
+                {n.voice && <audio src={n.voice} controls preload="none" style={{ height: 34, width: '100%', marginTop: 6 }} />}
                 {n.reply ? <p className="now-line ok" style={{ marginTop: 4 }}>{replyText(n.reply)?.icon} {replyText(n.reply)?.label}</p>
                   : n.from === user.uid ? <p className="faint">Waiting for an answer…</p> : null}
               </div>
@@ -262,15 +267,10 @@ export function FamilyPage() {
 
       <Sheet open={!!nudgeTo} onClose={() => setNudgeTo(null)}>
         {nudgeTo && (
-          <div className="stack">
-            <h2>{t('nudge')} · {nudgeTo.name}</h2>
-            {NUDGES.map((n) => (
-              <button key={n} className="option" onClick={async () => {
-                await store.sendNudge(fam.id, { from: user.uid, fromName: user.name, to: nudgeTo.uid, text: n })
-                setNudgeTo(null); toast(t('nudgeSent'))
-              }}>{n}</button>
-            ))}
-          </div>
+          <NudgeComposer name={nudgeTo.name.split(' ')[0]} quick={NUDGES} onSend={async (text, voice) => {
+            await store.sendNudge(fam.id, { from: user.uid, fromName: user.name, to: nudgeTo.uid, text, ...(voice ? { voice, custom: true } : {}), ...(!NUDGES.includes(text) ? { custom: true } : {}) })
+            setNudgeTo(null); toast(t('nudgeSent'))
+          }} />
         )}
       </Sheet>
 

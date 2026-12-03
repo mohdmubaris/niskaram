@@ -25,6 +25,11 @@ export interface Profile {
   /** share today's salah with the family (default true) */
   share?: boolean
   device?: 'android' | 'ios' | 'web'
+  /** rewards: all-time points, this week's points (week starting weekOf), earned badge ids */
+  points?: number
+  week?: number
+  weekOf?: string
+  badges?: string[]
 }
 
 export interface Family {
@@ -41,6 +46,9 @@ export interface Nudge {
   fromName: string
   to: string
   text: string
+  /** optional voice note as a small data: URL (up to ~20 s) */
+  voice?: string
+  custom?: boolean
   at: number
   reply?: NudgeReply
   repliedAt?: number

@@ -4,6 +4,8 @@
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>SalahMate uses your location to calculate prayer times and the Qibla direction.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Record a short voice note to remind your family to pray.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>SalahMate uses the compass to point you to the Qibla.</string>
 	<key>CFBundleDevelopmentRegion</key>

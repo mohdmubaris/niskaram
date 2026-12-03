@@ -598,3 +598,52 @@ input.switch:checked::after { transform: translateX(20px); }
 .tb-axis { display: flex; gap: 2px; margin-top: 6px; }
 .tb-axis span { flex: 1; text-align: center; font-size: 10px; color: var(--text-3); }
 .role-pick { border: 1px solid var(--border); background: var(--surface-2); border-radius: 8px; padding: 1px 4px; font-size: 13px; color: var(--text-2); font-weight: 600; }
+
+/* honest-logging reminder on the log pop-up */
+.cp-honest { display: flex; gap: 10px; align-items: flex-start; text-align: left; margin-top: 14px; padding: 12px 14px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--green-100), var(--accent-100)); border: 1px solid rgba(var(--accent-rgb), 0.35); animation: rise 0.5s 0.1s both; }
+.cp-honest span { font-size: 20px; line-height: 1.2; }
+.cp-honest p { font-size: 14px; line-height: 1.45; color: var(--text); font-weight: 500; }
+
+/* rewards */
+.rw-head { display: flex; gap: 14px; align-items: center; }
+.rw-level { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; font-size: 34px; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong)); box-shadow: 0 10px 24px -12px rgba(var(--accent-rgb), 0.9); }
+.rw-level span { animation: floaty 3s ease-in-out infinite; }
+@keyframes floaty { 50% { transform: translateY(-4px) rotate(-4deg); } }
+.rw-bar { height: 8px; border-radius: 99px; background: var(--green-100); margin-top: 8px; overflow: hidden; }
+.rw-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--green-500), var(--accent-strong)); transition: width 1s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.rw-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+.rw-stats div { background: var(--soft); border-radius: 14px; padding: 10px 6px; text-align: center; }
+.rw-stats b { display: block; font-size: 20px; font-weight: 800; }
+.rw-stats span { font-size: 11px; color: var(--text-2); font-weight: 600; }
+.rw-badges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+.rw-badge { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px 8px; border-radius: 16px; background: var(--surface-2, rgba(0,0,0,0.03)); animation: pop 0.4s calc(var(--i) * 0.04s) both; }
+.rw-badge span { font-size: 26px; filter: grayscale(1); opacity: 0.35; transition: 0.3s; }
+.rw-badge small { font-size: 10px; font-weight: 700; color: var(--text-2); text-align: center; line-height: 1.2; }
+.rw-badge.on { background: linear-gradient(160deg, var(--accent-100), var(--green-100)); box-shadow: inset 0 0 0 1.5px rgba(var(--accent-rgb), 0.5); }
+.rw-badge.on span { filter: none; opacity: 1; }
+.rw-badge.on small { color: var(--text); }
+.rw-badge:active { transform: scale(0.94); }
+.cp-icon.rw-big { font-size: 48px; filter: grayscale(1); opacity: 0.5; }
+.cp-icon.rw-big.on { filter: none; opacity: 1; animation: badgeIn 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes badgeIn { from { transform: scale(0.2) rotate(-30deg); } }
+
+/* family weekly race */
+.race-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.race-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 16px; animation: rise 0.45s calc(var(--i) * 0.06s) both; }
+.race-row.me { background: var(--soft); }
+.race-pos { width: 26px; text-align: center; font-weight: 800; font-size: 18px; color: var(--text-2); }
+.race-av { font-size: 24px; }
+.race-pts { font-variant-numeric: tabular-nums; }
+.race-bar { height: 7px; border-radius: 99px; background: var(--green-100); margin-top: 6px; overflow: hidden; }
+.race-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--green-500), var(--accent-strong)); transition: width 1s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* reminder composer */
+.nc-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nc-quick .option { font-size: 14px; }
+.nc-box { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 20px; background: var(--soft); }
+.nc-box textarea { resize: none; min-height: 64px; padding-top: 12px; }
+.nc-rec { width: 100%; height: 44px; border-radius: 14px; border: 1.5px dashed rgba(var(--accent-rgb), 0.7); font-weight: 700; color: var(--text); background: var(--surface); }
+.nc-rec.on { border-style: solid; border-color: var(--danger); color: var(--danger); display: flex; align-items: center; justify-content: center; gap: 8px; }
+.nc-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: ping 1.2s infinite; }

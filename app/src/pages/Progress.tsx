@@ -6,6 +6,7 @@ import { dayKey, PRAYERS } from '../lib/prayer'
 import { countDone, store } from '../lib/store'
 import type { DayLog } from '../lib/types'
 import { Tasbih } from './Tasbih'
+import { RewardsCard } from '../components/Rewards'
 
 export function Progress() {
   const t = useT()
@@ -13,6 +14,7 @@ export function Progress() {
   const [hist, setHist] = useState<Record<string, DayLog> | null>(null)
 
   useEffect(() => { if (user) store.history(user.uid, 30).then(setHist) }, [user?.uid, user?.streak]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (user && user.points === undefined) store.refreshRewards(user.uid).catch(() => {}) }, [user?.uid]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!user) return null
 
   const days = Array.from({ length: 28 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (27 - i)); return d })
@@ -28,6 +30,8 @@ export function Progress() {
       <div className="page-head"><div><h1>{t('track')}</h1><div className="sub">{t('last30')}</div></div><div className="chip">🔥 {user.streak || 0} {t('streak')}</div></div>
 
       <Tasbih />
+
+      <RewardsCard user={user} />
 
       <div className="row">
         <div className="stat"><b>{hist ? logged : '…'}</b><span>{t('prayed')}</span></div>

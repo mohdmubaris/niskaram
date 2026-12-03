@@ -29,6 +29,7 @@ interface Prefs extends PrayerSettings {
   shukrOn: boolean
   shukrTime: string
   morningOn: boolean
+  sounds: boolean
   onboarded: boolean
 }
 
@@ -39,6 +40,7 @@ const DEFAULT_PREFS: Prefs = {
   shukrOn: true,
   shukrTime: '21:00',
   morningOn: true,
+  sounds: true,
   method: 'auto',
   madhab: 'auto',
   reminderMin: 10,

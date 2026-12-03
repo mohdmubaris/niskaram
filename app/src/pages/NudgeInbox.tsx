@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { play } from '../lib/sound'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { usePresence } from '../lib/presence'
 import { registerPush, watchPushActions } from '../lib/push'
@@ -54,11 +55,13 @@ export function NudgeInbox() {
   const [nudges, setNudges] = useState<Nudge[]>([])
   const [hidden, setHidden] = useState<string[]>([])
   const fid = user?.familyId
+  const chimed = useRef('')
 
   useEffect(() => (fid ? store.watchNudges(fid, setNudges) : undefined), [fid])
 
   if (!user || !fid) return null
   const n = nudges.find((x) => x.to === user.uid && !x.reply && Date.now() - x.at < 12 * 3600000 && !hidden.includes(x.id))
+  if (n && n.id !== chimed.current) { chimed.current = n.id; if (!n.voice) play('nudge') }
   if (!n) return null
 
   const answer = async (r: NudgeReply) => {
@@ -77,7 +80,8 @@ export function NudgeInbox() {
       <div className="check-pop" role="dialog" aria-modal>
         <div className="cp-icon">💌</div>
         <p className="faint">{n.fromName} {t('sentYou')}</p>
-        <h2 style={{ marginTop: 4 }}>{n.text}</h2>
+        {n.text !== '🎤 Voice note' && <h2 style={{ marginTop: 4 }}>{n.text}</h2>}
+        {n.voice && <audio src={n.voice} controls autoPlay style={{ width: '100%', marginTop: 12 }} />}
         <div className="cp-actions" style={{ marginTop: 18 }}>
           {REPLIES.map((x, i) => (
             <button key={x.r} className={`btn ${i === 0 ? '' : i === 1 ? 'accent' : 'ghost'}`} onClick={() => answer(x.r)}>{x.icon} {x.label}</button>

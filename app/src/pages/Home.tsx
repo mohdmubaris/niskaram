@@ -11,6 +11,10 @@ import { countDone, store } from '../lib/store'
 import type { DayLog, Status } from '../lib/types'
 import { getWeather, type Weather } from '../lib/weather'
 import { LocationPicker } from './Onboarding'
+import { BadgePop } from '../components/Rewards'
+import { levelFor } from '../lib/rewards'
+import { play } from '../lib/sound'
+import { HONEST_QUOTES, pickForDay } from '../data/shukr'
 
 const STATUSES: { s: Status; icon: string }[] = [
   { s: 'jamaah', icon: '🕌' },
@@ -87,6 +91,7 @@ export function Home() {
   const [log, setLog] = useState<DayLog | null>(null)
   const [pick, setPick] = useState<Prayer | null>(null)
   const [party, setParty] = useState(0)
+  const [newBadges, setNewBadges] = useState<string[]>([])
   const [weather, setWeather] = useState<Weather | null>(null)
   const [shukr, setShukr] = useState('')
   const key = dayKey(now)
@@ -129,7 +134,10 @@ export function Home() {
     setPick(null)
     navigator.vibrate?.(15)
     if (s) cancelPrayerCheck(p)
-    await store.setStatus(user.uid, key, p, s, user)
+    if (s && s !== 'missed') play(done === 4 && !log[p] ? 'complete' : 'success')
+    else play('tap')
+    const fresh = await store.setStatus(user.uid, key, p, s, user)
+    if (fresh.length) { setTimeout(() => { play('badge'); setNewBadges(fresh); setParty(Date.now()) }, 700) }
   }
   const saveShukr = async () => {
     if (!shukr.trim()) return
@@ -146,7 +154,10 @@ export function Home() {
           <p className="faint" style={{ fontWeight: 600 }}>{hijriDate(now, lang)}</p>
           <h1 className="greet">{greet}, {user.name.split(' ')[0]} <span className="wave">{user.avatar}</span></h1>
         </div>
-        {user.streak ? <div className="chip" title={t('streak')}>🔥 {user.streak}</div> : null}
+        <div className="row" style={{ gap: 6 }}>
+          {user.streak ? <div className="chip" title={t('streak')}>🔥 {user.streak}</div> : null}
+          <Link to="/progress" className="chip" style={{ textDecoration: 'none' }} title="Points">{levelFor(user.points || 0).cur.icon} {(user.points || 0).toLocaleString()}</Link>
+        </div>
       </div>
 
       {content.announcement && (
@@ -184,7 +195,7 @@ export function Home() {
                 <div className="p-name">{t(p)}</div>
                 <div className="p-time">{fmtTime(times.times[p], lang)}{st ? ` · ${t(st)}` : ''}</div>
               </div>
-              {isNext && <span className="count-pill">{t('in')} {fmtCountdown(left)}</span>}
+              {isNext && !st && <span className="count-pill">{t('in')} {fmtCountdown(left)}</span>}
               <div className={`status-dot ${st || ''}`}>{st === 'missed' ? <Icon.x /> : st === 'late' ? <Icon.clock /> : st ? <Icon.check /> : null}</div>
             </button>
           )
@@ -220,6 +231,7 @@ export function Home() {
             <div className="cp-icon">{PRAYER_EMOJI[pick]}</div>
             <h2>{t(pick)}</h2>
             <p className="faint">{fmtTime(times.times[pick], lang)}</p>
+            <div className="cp-honest"><span>🤲</span><p>{pickForDay(HONEST_QUOTES, PRAYERS.indexOf(pick))}</p></div>
             <div className="log-grid">
               {STATUSES.map(({ s, icon }, i) => (
                 <button key={s} className={`log-opt ${s} ${log[pick] === s ? 'sel' : ''}`} style={{ ['--i' as string]: i }} onClick={() => set(pick, s)}>
@@ -233,6 +245,7 @@ export function Home() {
         document.body,
       )}
       <Confetti run={party} />
+      <BadgePop ids={newBadges} onClose={() => setNewBadges([])} />
     </div>
   )
 }

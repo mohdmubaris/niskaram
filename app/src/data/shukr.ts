@@ -27,3 +27,12 @@ export const CHECK_QUOTES = [
   'Your phone can wait. Allah’s call is the best appointment of your day.',
   'Every sajdah brings you closer to Allah. Go and get closer 🌿',
 ]
+
+/** Shown on the "log a prayer" pop-up: a gentle reminder to mark it honestly. */
+export const HONEST_QUOTES = [
+  'Allah sees what you do. Mark it honestly. This is between you and Him 🤍',
+  '“And He is with you wherever you are.” (57:4)',
+  'No one checks this but you and Allah. An honest missed prayer is better than a false tick.',
+  '“Indeed, Allah is All-Seeing of what you do.” (2:110)',
+  'Be truthful with yourself. Allah loves those who turn back to Him.',
+]

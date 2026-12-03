@@ -1,3 +1,4 @@
+import { play } from '../lib/sound'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon, Sheet, toast } from '../components/ui'
@@ -100,6 +101,9 @@ export function More() {
         </label>
         <label className="list-item"><span>☀️</span><b className="grow">{t('morningReminder')}</b>
           <input type="checkbox" className="switch" checked={prefs.morningOn} onChange={(e) => setPrefs({ morningOn: e.target.checked })} />
+        </label>
+        <label className="list-item"><span>🔊</span><div className="grow"><b>Sound effects</b><p className="faint">Soft sounds when you log a prayer, use the tasbih or earn a badge</p></div>
+          <input type="checkbox" className="switch" checked={prefs.sounds} onChange={(e) => { setPrefs({ sounds: e.target.checked }); if (e.target.checked) setTimeout(() => play('success'), 50) }} />
         </label>
         <button className="list-item" onClick={async () => toast((await requestNotifications()) ? '✅ Notifications on' : 'Please allow notifications in your phone settings')}>
           <span>🔔</span><b className="grow">Allow notifications</b><span className="flip">›</span>

@@ -1,3 +1,4 @@
+import { play } from '../lib/sound'
 import { useEffect, useRef, useState } from 'react'
 import { useT } from '../lib/i18n'
 
@@ -38,12 +39,12 @@ export function Tasbih() {
     setRipples((r) => [...r.slice(-4), id])
     setTimeout(() => setRipples((r) => r.filter((x) => x !== id)), 700)
     if (next >= target) {
-      navigator.vibrate?.([40, 60, 80])
+      navigator.vibrate?.([40, 60, 80]); play('complete')
       setN(target)
       setCelebrating(true)
       setTimeout(() => { setN(0); setRound((r) => r + 1); setCelebrating(false) }, 900)
     } else {
-      navigator.vibrate?.(10)
+      navigator.vibrate?.(10); play('bead')
       setN(next)
     }
   }

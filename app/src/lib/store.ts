@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore'
 import { auth, cloudEnabled, fdb } from './firebase'
 import { dayKey, PRAYERS, type Prayer } from './prayer'
+import { computeRewards } from './rewards'
 import { uid as newId } from './uid'
 import type { Presence, Activity, AppContent, Controls, DayLog, Family, Nudge, NudgeReply, Profile, Role, Status, UnlockRequest } from './types'
 
@@ -189,13 +190,29 @@ export const store = {
     if (me?.familyId && me.share !== false && prayer !== 'fast' && typeof status === 'string') {
       store.addActivity(me.familyId, { uid, name: me.name, avatar: me.avatar, prayer, status, at: Date.now() }).catch(() => {})
     }
-    const streak = await store.computeStreak(uid)
-    await store.updateProfile(uid, { streak })
+    return store.refreshRewards(uid, me)
+  },
+
+  /** Recompute streak, points and badges; returns badge ids earned just now. */
+  async refreshRewards(uid: string, me?: Profile): Promise<string[]> {
+    const hist = await store.history(uid, 400)
+    let streak = 0
+    for (let i = 0; i < 400; i++) {
+      const d = new Date(); d.setDate(d.getDate() - i)
+      if (countDone(hist[dayKey(d)]) === 5) streak++
+      else if (i > 0) break
+    }
+    const r = computeRewards(hist, streak)
+    await store.updateProfile(uid, { streak, points: r.points, week: r.week, weekOf: r.weekOf, badges: r.badges })
+    if (!me) return []
+    const before = me.badges || []
+    return r.badges.filter((b) => !before.includes(b))
   },
 
   async addShukr(uid: string, key: string, text: string) {
     if (cloudEnabled && fdb) {
       await setDoc(doc(fdb, 'users', uid, 'days', key), { shukr: arrayUnion(text) }, { merge: true })
+      store.refreshRewards(uid).catch(() => {})
       return
     }
     const days = L.get<Record<string, DayLog>>('days', {})
@@ -308,7 +325,7 @@ export const store = {
   },
 
   async sendNudge(fid: string, n: Omit<Nudge, 'id' | 'at'>) {
-    if (cloudEnabled && fdb) { await addDoc(collection(fdb, 'families', fid, 'nudges'), { ...n, at: Date.now() }); return }
+    if (cloudEnabled && fdb) { await addDoc(collection(fdb, 'families', fid, 'nudges'), JSON.parse(JSON.stringify({ ...n, at: Date.now() }))); return }
     const all = L.get<Nudge[]>('nudges.' + fid, [])
     all.unshift({ ...n, id: newId(), at: Date.now() }); L.set('nudges.' + fid, all.slice(0, 50)); emit()
   },
