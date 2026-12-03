@@ -81,7 +81,7 @@ export function More() {
         </div>
         <div className="list-item"><span>🎨</span><div className="grow"><b>{t('accent')}</b>
           <div className="swatches" style={{ marginTop: 10 }}>{ACCENTS.map((a) => (
-            <button key={a.id} className={`swatch ${prefs.accent === a.id ? 'on' : ''}`} style={{ background: a.color, color: a.color }} aria-label={a.label} title={a.label} onClick={() => setPrefs({ accent: a.id })} />
+            <button key={a.id} className={`swatch ${a.id} ${prefs.accent === a.id ? 'on' : ''}`} style={{ background: a.color, color: a.id === 'white' ? '#b9c7bf' : a.color }} aria-label={a.label} title={a.label} onClick={() => setPrefs({ accent: a.id, accentPicked: true })} />
           ))}</div></div>
         </div>
       </div>

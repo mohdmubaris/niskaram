@@ -19,12 +19,12 @@
   --green-200: #c3eed6;
   --green-100: #e6f7ee;
   /* Accent colour (chosen by the user in More > Appearance). Default: sky. */
-  --accent: #8fd0ff;
-  --accent-200: #cfe9ff;
-  --accent-100: #eef7ff;
-  --accent-strong: #3b9be0;
-  --accent-ink: #0b4f80;
-  --accent-rgb: 59, 155, 224;
+  --accent: #fbe38a;
+  --accent-200: #fdf0c2;
+  --accent-100: #fffaea;
+  --accent-strong: #e2b93b;
+  --accent-ink: #6b5208;
+  --accent-rgb: 226, 185, 59;
 
   --bg: #f3f8f5;
   --bg-blob-1: rgba(134, 220, 176, 0.35);
@@ -69,6 +69,10 @@
   color-scheme: dark;
 }
 
+:root[data-accent='pastel'] { --accent: #fbe38a; --accent-200: #fdf0c2; --accent-100: #fffaea; --accent-strong: #e2b93b; --accent-ink: #6b5208; --accent-rgb: 226, 185, 59; }
+:root[data-accent='mint'] { --accent: #b6efc5; --accent-200: #daf7e2; --accent-100: #f1fcf4; --accent-strong: #4cc47a; --accent-ink: #1d5e36; --accent-rgb: 76, 196, 122; }
+:root[data-accent='white'] { --accent: #ffffff; --accent-200: #f1f4f2; --accent-100: #fafcfb; --accent-strong: #cfd9d4; --accent-ink: #24342c; --accent-rgb: 200, 214, 206; }
+:root[data-accent='gold'] { --accent: #f0c75e; --accent-200: #f7e3a8; --accent-100: #fdf6e0; --accent-strong: #c99a1e; --accent-ink: #4f3a05; --accent-rgb: 201, 154, 30; }
 :root[data-accent='sky'] { --accent: #8fd0ff; --accent-200: #cfe9ff; --accent-100: #eef7ff; --accent-strong: #3b9be0; --accent-ink: #0b4f80; --accent-rgb: 59, 155, 224; }
 :root[data-accent='teal'] { --accent: #7fe3d8; --accent-200: #c6f3ee; --accent-100: #ecfbf9; --accent-strong: #14a89c; --accent-ink: #0b5a54; --accent-rgb: 20, 168, 156; }
 :root[data-accent='lavender'] { --accent: #c4b5fd; --accent-200: #e2dbff; --accent-100: #f4f1ff; --accent-strong: #7c66e8; --accent-ink: #3b2a93; --accent-rgb: 124, 102, 232; }
@@ -311,7 +315,7 @@ textarea.input { height: auto; min-height: 90px; padding: 12px 16px; resize: ver
 .splash.out { animation: splashOut 0.7s ease forwards; }
 @keyframes splashOut { to { opacity: 0; transform: scale(1.06); visibility: hidden; } }
 .splash .pattern { position: absolute; inset: -50%; opacity: 0.5; animation: spin 120s linear infinite; }
-.splash .big-star { width: 150px; height: 150px; color: var(--accent); filter: drop-shadow(0 0 30px rgba(var(--accent-rgb), 0.6)); animation: starIn 1.2s cubic-bezier(0.2, 0.9, 0.2, 1) both, spin 24s linear 1.2s infinite; }
+.splash .big-star { width: 150px; height: 150px; color: #fbe38a; filter: drop-shadow(0 0 30px rgba(251, 227, 138, 0.65)); animation: starIn 1.2s cubic-bezier(0.2, 0.9, 0.2, 1) both, spin 24s linear 1.2s infinite; }
 @keyframes starIn { from { opacity: 0; transform: scale(0.3) rotate(-90deg); } }
 .splash .bismillah { font-family: var(--arabic); font-size: clamp(30px, 9vw, 46px); margin-top: 26px; animation: reveal 1.4s 0.5s both; text-shadow: 0 0 24px rgba(var(--accent-rgb), 0.45); }
 .splash .meaning { font-size: 14px; opacity: 0.85; margin-top: 8px; animation: reveal 1s 1.1s both; padding: 0 24px; }
@@ -447,6 +451,8 @@ input.switch:checked::after { transform: translateX(20px); }
 .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
 .swatch { width: 38px; height: 38px; border-radius: 50%; position: relative; transition: transform 0.2s; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.5); }
 .swatch.on { transform: scale(1.12); box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px currentColor; }
+.swatch.white { box-shadow: inset 0 0 0 1.5px #cfd9d4; }
+.swatch.white.on { box-shadow: inset 0 0 0 1.5px #cfd9d4, 0 0 0 3px var(--surface), 0 0 0 5px #b9c7bf; }
 .swatch:active { transform: scale(0.92); }
 
 /* ---------- v2: Qibla ---------- */
