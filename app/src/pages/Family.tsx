@@ -112,7 +112,7 @@ export function FamilyPage() {
 
   return (
     <div className="page stack">
-      <div className="page-head"><div><h1>{fam.name}</h1><div className="sub">{members.length} members</div></div></div>
+      <div className="page-head"><div><h1>{fam.name}</h1><div className="sub">{members.length} {members.length === 1 ? "member" : "members"}</div></div></div>
       <div className="hero">
         <div className="row between">
           <div><div style={{ opacity: 0.85, fontSize: 13, fontWeight: 600 }}>{t('inviteCode')}</div><div className="code">{fam.code}</div></div>

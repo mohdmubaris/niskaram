@@ -5,6 +5,7 @@ import { useApp } from '../lib/app'
 import { LANGS, useLang, useT } from '../lib/i18n'
 import { autoMadhab, autoMethod, METHOD_LABELS, type MethodKey } from '../lib/prayer'
 import { store } from '../lib/store'
+import { Native, platform } from '../lib/native'
 import { LocationPicker } from './Onboarding'
 
 const AVATARS = ['🌙', '🌿', '⭐', '🌸', '🕌', '🌼', '🍃', '☀️', '🦋', '🐪', '📿', '🌻']
@@ -62,6 +63,11 @@ export function More() {
         <label className="list-item"><Icon.bell /><b className="grow">{t('reminder')}</b>
           <select className="input" style={{ width: 'auto', height: 40 }} value={prefs.reminderMin} onChange={(e) => setPrefs({ reminderMin: Number(e.target.value) })}>{[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m ? `${m} ${t('minutes')}` : 'Off'}</option>)}</select>
         </label>
+        {platform === 'android' && (
+          <button className="list-item" onClick={() => Native.openUsageAccessSettings().catch(() => {})}>
+            <Icon.lock /><div className="grow"><b>Screen-time lock permissions</b><p className="faint">Needed on a child’s phone: usage access, then “display over other apps”. Tap again for the second one.</p></div><span className="flip">›</span>
+          </button>
+        )}
         <div className="list-item"><span>🎨</span><b className="grow">{t('theme')}</b>
           <div className="seg" style={{ width: 200 }}>{(['system', 'light', 'dark'] as const).map((m) => <button key={m} className={prefs.theme === m ? 'on' : ''} onClick={() => setPrefs({ theme: m })}>{t(m)}</button>)}</div>
         </div>
