@@ -64,6 +64,37 @@ function TimeBars({ data }: { data: { label: string; full: string; v: number }[]
   )
 }
 
+export function ago(ms: number, now = Date.now()) {
+  const m = Math.round((now - ms) / MIN)
+  if (m < 1) return 'now'
+  if (m < 60) return `${m} min ago`
+  const h = Math.round(m / 60)
+  if (h < 24) return `${h} h ago`
+  return new Date(ms).toLocaleDateString()
+}
+
+function OnlineNow({ pres, users, now }: { pres: Presence[]; users: Profile[]; now: number }) {
+  const on = pres.filter((p) => p.lastSeen >= now - 5 * MIN).sort((a, b) => b.lastSeen - a.lastSeen)
+  const byId = new Map(users.map((u) => [u.uid, u]))
+  return (
+    <div className="card">
+      <h3><span className="live-dot" /> Online now · {on.length}</h3>
+      {on.length === 0 ? <p className="faint" style={{ marginTop: 8 }}>Nobody has the app open right now.</p> : on.slice(0, 20).map((p) => {
+        const u = byId.get(p.uid)
+        return (
+          <div key={p.uid} className="list-item" style={{ padding: '10px 2px' }}>
+            <div className="avatar" style={{ width: 38, height: 38, fontSize: 18 }}>{u?.avatar || '🙂'}</div>
+            <div className="grow"><b>{u?.name || 'User'}</b><p className="faint">{flag(p.countryCode)} {p.city || p.country || 'Unknown'} · {p.os} {p.kind.toLowerCase()}</p></div>
+            <span className="faint">{ago(p.lastSeen, now)}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export { flag }
+
 export function AdminAnalytics({ users }: { users: Profile[] | null }) {
   const [pres, setPres] = useState<Presence[] | null>(null)
   const [period, setPeriod] = useState<Period>('30d')
@@ -115,6 +146,8 @@ export function AdminAnalytics({ users }: { users: Profile[] | null }) {
         <div className="kpi"><span>All users</span><b>{users.length}</b></div>
         <div className="kpi"><span>New this month</span><b>{time.length && scale === 'month' && series === 'new' ? time[time.length - 1].v : users.filter((u) => u.createdAt && new Date(u.createdAt).getMonth() === new Date(now).getMonth() && new Date(u.createdAt).getFullYear() === new Date(now).getFullYear()).length}</b></div>
       </div>
+
+      <OnlineNow pres={pres} users={users} now={now} />
 
       <div className="card">
         <div className="row between" style={{ flexWrap: 'wrap', gap: 8 }}>

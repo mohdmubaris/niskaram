@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom'
 import { Loader, Skeleton, toast } from '../components/ui'
 import { DUA_CATEGORIES } from '../data/duas'
 import { useApp } from '../lib/app'
-import { AdminAnalytics } from './AdminAnalytics'
+import { AdminAnalytics, ago, flag } from './AdminAnalytics'
 import { store } from '../lib/store'
-import type { Ayah, Dua, Profile, Role } from '../lib/types'
+import type { Ayah, Dua, Presence, Profile, Role } from '../lib/types'
 
 /** Owner-only dashboard. Access is enforced by Firestore rules (admins/{uid}), not just this screen. */
 export function Admin() {
@@ -14,6 +14,7 @@ export function Admin() {
   const [users, setUsers] = useState<Profile[] | null>(null)
   const [stats, setStats] = useState<{ users: number; families: number } | null>(null)
   const [q, setQ] = useState('')
+  const [pres, setPres] = useState<Record<string, Presence>>({})
   const [ann, setAnn] = useState(content.announcement || '')
   const [don, setDon] = useState(content.donationUrl || '')
   const [shr, setShr] = useState(content.shareUrl || '')
@@ -25,6 +26,7 @@ export function Admin() {
     if (!isAdmin) return
     store.stats().then(setStats).catch(() => setStats({ users: 0, families: 0 }))
     store.listUsers().then(setUsers).catch(() => setUsers([]))
+    return store.watchPresence((list) => setPres(Object.fromEntries(list.map((p) => [p.uid, p]))))
   }, [isAdmin])
 
   if (!user) return <Loader />
@@ -69,7 +71,8 @@ export function Admin() {
           {filtered.map((u) => (
             <div key={u.uid} className="list-item" style={{ flexWrap: 'wrap', opacity: u.disabled ? 0.5 : 1 }}>
               <div className="avatar">{u.avatar}</div>
-              <div className="grow"><b>{u.name}</b><p className="faint">{u.email || u.uid} · 🔥 {u.streak || 0}{u.familyId ? ' · in a family' : ''}</p></div>
+              <div className="grow"><b>{u.name}</b><p className="faint">{u.email || u.uid} · 🔥 {u.streak || 0}{u.familyId ? ' · in a family' : ''}</p>
+                {pres[u.uid] && <p className="faint">{flag(pres[u.uid].countryCode)} {pres[u.uid].city || pres[u.uid].country || '—'} · {pres[u.uid].os} {pres[u.uid].kind.toLowerCase()} · seen {ago(pres[u.uid].lastSeen)}</p>}</div>
               <select className="input" style={{ width: 110, height: 38 }} value={u.role} onChange={(e) => patchUser(u, { role: e.target.value as Role })}>
                 <option value="adult">Adult</option><option value="parent">Parent</option><option value="child">Child</option>
               </select>
