@@ -6,15 +6,12 @@ import { PRAYERS, type Prayer } from '../lib/prayer'
 import type { Status } from '../lib/types'
 import { PRAYER_EMOJI } from './ui'
 
-const svg = (d: React.ReactNode) => (
-  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>
-)
-/** Simple line icons: mosque, check, clock, make-up (rotate). */
+/** Same icons as the earlier card the owner liked: mosque, tick, half-clock, dot. */
 const ICONS: Record<Status, React.ReactNode> = {
-  jamaah: svg(<><path d="M12 3c-2.5 2-4 3.6-4 5.5h8C16 6.6 14.5 5 12 3Z" /><path d="M5 21V11h14v10" /><path d="M3 21h18" /><path d="M10 21v-4a2 2 0 0 1 4 0v4" /><path d="M5 11V8M19 11V8" /></>),
-  prayed: svg(<><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.6 2.6L16 9.6" /></>),
-  late: svg(<><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2" /><path d="M9 2h6" /></>),
-  missed: svg(<><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M12 8v4" /></>),
+  jamaah: <span className="plc-emo">🕌</span>,
+  prayed: <span className="plc-glyph">✓</span>,
+  late: <span className="plc-glyph">◔</span>,
+  missed: <span className="plc-glyph">·</span>,
 }
 
 const OPTIONS: { s: Status; title: string }[] = [

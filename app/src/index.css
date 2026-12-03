@@ -855,3 +855,7 @@ input.switch:checked::after { transform: translateX(20px); }
 }
 .plc-opt .plc-ic { width: 36px; height: 36px; border-radius: 11px; font-size: 0; color: var(--plc-c); background: color-mix(in srgb, var(--plc-c) 15%, transparent); }
 :root[data-theme='dark'] .plc-opt.jamaah { --plc-c: var(--green-400); }
+.plc-opt .plc-ic { width: 40px; height: 40px; border-radius: 12px; font-size: 18px; font-weight: 900; }
+.plc-emo { font-size: 22px; line-height: 1; }
+.plc-glyph { font-size: 20px; line-height: 1; font-weight: 900; }
+.plc-opt.missed .plc-glyph { font-size: 30px; line-height: 0.5; }
