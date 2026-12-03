@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  activeBadges, badgeById, ctxFromProfile, currentWeekPoints, levelFor, metricById, metricValue, METRICS, pointRules,
-  setRewardsConfig, TIERS, weekKeyOf, type BadgeDef,
+  activeBadges, badgeById, ctxFromProfile, currentWeekPoints, FAMILY_SETTINGS, levelFor, metricById, metricValue, METRICS, pointRules,
+  pointsOn, setPointsEnabled, setRewardsConfig, TIERS, weekKeyOf, type BadgeDef,
 } from '../lib/rewards'
 import { play } from '../lib/sfx'
 import { haptic } from '../lib/haptics'
+import { useApp } from '../lib/app'
+import { Av } from './Avatar'
 import { store } from '../lib/store'
 import type { Profile } from '../lib/types'
 import { Confetti } from './ui'
@@ -33,6 +35,12 @@ export function RewardsHost() {
 
   // The owner's edits (names, targets, on/off, point values) apply for everyone, live.
   useEffect(() => store.watchRewardsConfig(setRewardsConfig), [])
+  // The family can switch points off altogether.
+  const { user } = useApp()
+  useEffect(() => {
+    if (!user?.familyId) { setPointsEnabled(true); return }
+    return store.watchControls(user.familyId, (c) => setPointsEnabled(c[FAMILY_SETTINGS]?.pointsOn !== false))
+  }, [user?.familyId])
 
   useEffect(() => {
     const on = (e: Event) => {
@@ -143,11 +151,19 @@ export function BadgeCarousel({ user }: { user: Profile }) {
 /* ------------------------------------------------------------------ */
 export function LevelCard({ user }: { user: Profile }) {
   useRewardsConfig()
+  const [open, setOpen] = useState(false)
+  if (!pointsOn()) {
+    return (
+      <div className="card soft row" style={{ gap: 12 }}>
+        <span style={{ fontSize: 24 }}>🤍</span>
+        <div className="grow"><b>Points are off in your family</b><p className="faint" style={{ fontSize: 13 }}>Pray for Allah alone. Your streak is still here: 🔥 {user.streak || 0} days.</p></div>
+      </div>
+    )
+  }
   const lv = levelFor(user.points || 0)
   const week = currentWeekPoints(user)
   const total = activeBadges().length
   const ownedCount = (user.badges || []).filter((id) => badgeById(id)?.active).length
-  const [open, setOpen] = useState(false)
   const r = pointRules()
   return (
     <div className="card level-card">
@@ -184,7 +200,8 @@ export function LevelCard({ user }: { user: Profile }) {
 /* Weekly family challenge (Family tab)                                 */
 /* ------------------------------------------------------------------ */
 export function FamilyChallenge({ members, me }: { members: Profile[]; me: Profile }) {
-  if (members.length < 2) return null
+  useRewardsConfig()
+  if (members.length < 2 || !pointsOn()) return null
   const ranked = [...members].sort((a, b) => currentWeekPoints(b) - currentWeekPoints(a))
   const top = currentWeekPoints(ranked[0])
   const monday = new Date(weekKeyOf() + 'T00:00:00')
@@ -205,7 +222,7 @@ export function FamilyChallenge({ members, me }: { members: Profile[]; me: Profi
           return (
             <div key={m.uid} className={`lb-row ${m.uid === me.uid ? 'me' : ''}`} style={{ ['--i' as string]: i }}>
               <span className="lb-rank">{pts > 0 && i === 0 ? '👑' : i + 1}</span>
-              <span className="avatar" style={{ width: 36, height: 36, fontSize: 18 }}>{m.avatar}</span>
+              <span className="avatar" style={{ width: 36, height: 36, fontSize: 18 }}><Av p={m} /></span>
               <span className="grow lb-name"><b>{m.uid === me.uid ? 'You' : m.name.split(' ')[0]}</b><small>{lv.icon} {lv.name} · {nb} {nb === 1 ? 'badge' : 'badges'}</small></span>
               <span className="lb-bar"><i style={{ width: `${top ? Math.max(6, (pts / top) * 100) : 0}%` }} /></span>
               <b className="lb-pts">{pts}</b>

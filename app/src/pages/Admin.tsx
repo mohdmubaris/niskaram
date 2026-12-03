@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AdminRewards } from '../components/AdminRewards'
+import { Av } from '../components/Avatar'
 import { Loader, Skeleton, toast } from '../components/ui'
 import { DUA_CATEGORIES } from '../data/duas'
 import { useApp } from '../lib/app'
@@ -60,7 +61,7 @@ export function Admin() {
           <div className="card">
             <h3>Newest users</h3>
             {users ? users.slice(0, 8).map((u) => (
-              <div key={u.uid} className="list-item"><div className="avatar">{u.avatar}</div><div className="grow"><b>{u.name}</b><p className="faint">{u.email}</p></div><span className="faint">{u.createdAt ? new Date(u.createdAt).toLocaleDateString() : ''}</span></div>
+              <div key={u.uid} className="list-item"><div className="avatar"><Av p={u} /></div><div className="grow"><b>{u.name}</b><p className="faint">{u.email}</p></div><span className="faint">{u.createdAt ? new Date(u.createdAt).toLocaleDateString() : ''}</span></div>
             )) : <Skeleton h={200} />}
           </div>
         </>
@@ -72,7 +73,7 @@ export function Admin() {
           {!users && <div className="stack" style={{ marginTop: 12 }}>{[0, 1, 2, 3].map((i) => <Skeleton key={i} h={50} />)}</div>}
           {filtered.map((u) => (
             <div key={u.uid} className="list-item" style={{ flexWrap: 'wrap', opacity: u.disabled ? 0.5 : 1 }}>
-              <div className="avatar">{u.avatar}</div>
+              <div className="avatar"><Av p={u} /></div>
               <div className="grow"><b>{u.name}</b><p className="faint">{u.email || u.uid} · 🔥 {u.streak || 0}{u.familyId ? ' · in a family' : ''}</p>
                 {pres[u.uid] && <p className="faint">{flag(pres[u.uid].countryCode)} {pres[u.uid].city || pres[u.uid].country || '—'} · {pres[u.uid].os} {pres[u.uid].kind.toLowerCase()} · seen {ago(pres[u.uid].lastSeen)}</p>}</div>
               <select className="input" style={{ width: 110, height: 38 }} value={u.role} onChange={(e) => patchUser(u, { role: e.target.value as Role })}>

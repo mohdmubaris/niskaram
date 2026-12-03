@@ -31,6 +31,20 @@ export function setRewardsConfig(c: RewardsConfig | null) {
   window.dispatchEvent(new Event('nk-rewards-config'))
 }
 export const getRewardsConfig = () => config
+
+/**
+ * Families can switch points off ("worship for Allah, not for the app"). When off, nothing is
+ * counted or shown for members of that family: no points, levels, badges or weekly challenge.
+ */
+/** id of the family-wide settings doc (in families/{fid}/controls, which parents can write) */
+export const FAMILY_SETTINGS = '_family'
+let familyPointsOn = true
+export const pointsOn = () => familyPointsOn
+export function setPointsEnabled(on: boolean) {
+  if (familyPointsOn === on) return
+  familyPointsOn = on
+  window.dispatchEvent(new Event('nk-rewards-config'))
+}
 export const pointRules = (): PointRules => ({ ...DEFAULT_RULES, ...(config.rules || {}) })
 
 export function dayPoints(d?: DayLog): number {

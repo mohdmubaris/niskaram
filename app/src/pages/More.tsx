@@ -8,6 +8,7 @@ import { autoMadhab, autoMethod, METHOD_LABELS, type MethodKey } from '../lib/pr
 import { store } from '../lib/store'
 import { requestNotifications } from '../lib/native'
 import { play } from '../lib/sfx'
+import { Av, photoFromFile } from '../components/Avatar'
 import { LocationPicker } from './Onboarding'
 
 const AVATARS = ['🌙', '🌿', '⭐', '🌸', '🕌', '🌼', '🍃', '☀️', '🦋', '🐪', '📿', '🌻']
@@ -35,11 +36,26 @@ export function More() {
 
       <div className="card">
         <div className="row">
-          <div className="avatar" style={{ width: 60, height: 60, fontSize: 30 }}>{user.avatar}</div>
-          <div className="grow"><h2>{user.name}</h2><p className="faint">{user.email}</p></div>
+          <label className="avatar photo-pick" style={{ width: 72, height: 72, fontSize: 34 }} title="Change profile photo">
+            <Av p={user} />
+            <span className="photo-cam" aria-hidden>📷</span>
+            <input type="file" accept="image/*" hidden onChange={async (e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (!f) return
+              try { await store.updateProfile(user.uid, { photo: await photoFromFile(f) }); toast('Profile photo updated') } catch { toast('Couldn’t use that image. Try another one.') }
+            }} />
+          </label>
+          <div className="grow">
+            <h2>{user.name}</h2><p className="faint">{user.email}</p>
+            {user.photo
+              ? <button className="link-btn" style={{ marginTop: 4 }} onClick={() => store.updateProfile(user.uid, { photo: '' }).then(() => toast('Photo removed'))}>Remove photo</button>
+              : <p className="faint" style={{ fontSize: 12, marginTop: 2 }}>Tap the picture to add a photo</p>}
+          </div>
         </div>
-        <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
-          {AVATARS.map((a) => <button key={a} className="avatar" style={{ width: 40, height: 40, fontSize: 20, outline: user.avatar === a ? '2px solid var(--green-500)' : 'none' }} onClick={() => store.updateProfile(user.uid, { avatar: a })}>{a}</button>)}
+        <p className="faint" style={{ fontSize: 12, marginTop: 12 }}>{user.photo ? 'Or use an icon instead:' : 'Or pick an icon:'}</p>
+        <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+          {AVATARS.map((a) => <button key={a} className="avatar" style={{ width: 40, height: 40, fontSize: 20, outline: !user.photo && user.avatar === a ? '2px solid var(--green-500)' : 'none' }} onClick={() => store.updateProfile(user.uid, { avatar: a, photo: '' })}>{a}</button>)}
         </div>
         <div className="row" style={{ marginTop: 14 }}>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('name')} />

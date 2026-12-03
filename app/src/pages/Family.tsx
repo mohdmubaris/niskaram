@@ -1,3 +1,4 @@
+import { Av } from '../components/Avatar'
 import { useEffect, useMemo, useState } from 'react'
 import { Icon, Loader, PRAYER_EMOJI, Sheet, Star, toast } from '../components/ui'
 import { useApp } from '../lib/app'
@@ -7,6 +8,7 @@ import { dayKey, fmtCountdown, fmtTime, getTimes, nextPrayer, PRAYERS, type Pray
 import { countDone, store } from '../lib/store'
 import { replyText } from './NudgeInbox'
 import { FamilyChallenge } from '../components/Rewards'
+import { FAMILY_SETTINGS } from '../lib/rewards'
 import { RELATIONS, relationById, relationLabel, roleForRelation, roleOrder, type Relation } from '../lib/relations'
 import { NudgeComposer, VoiceNote } from '../components/NudgeComposer'
 import type { Activity, Controls, DayLog, Family as Fam, Nudge, Profile, Role, UnlockRequest } from '../lib/types'
@@ -47,7 +49,7 @@ function MemberCard({ m, me, fam, ctl, onNudge, onControls, onRole }: { m: Profi
   return (
     <div className={`card tight member ${!hidden && curDue && !curState ? 'due' : ''}`}>
       <div className="row">
-        <div className="avatar">{m.avatar}</div>
+        <div className="avatar"><Av p={m} /></div>
         <div className="grow">
           <div className="row" style={{ gap: 8 }}>
             <b>{isMe ? `${m.name} (you)` : m.name}</b>
@@ -93,6 +95,24 @@ function MemberCard({ m, me, fam, ctl, onNudge, onControls, onRole }: { m: Profi
   )
 }
 
+/** Worship only, or with points & badges. Parents can change it any time. */
+function PointsChoice({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="pts-choice">
+      <button type="button" className={`pts-opt ${!value ? 'on' : ''}`} onClick={() => onChange(false)}>
+        <span className="pts-ic">🤍</span>
+        <span className="grow"><b>Worship only</b><small>No points or competition. Pray for Allah, not for the app.</small></span>
+        <span className="pts-radio" />
+      </button>
+      <button type="button" className={`pts-opt ${value ? 'on' : ''}`} onClick={() => onChange(true)}>
+        <span className="pts-ic">⭐</span>
+        <span className="grow"><b>With points & badges</b><small>Levels, badges and a weekly family challenge. Helpful for motivating children.</small></span>
+        <span className="pts-radio" />
+      </button>
+    </div>
+  )
+}
+
 /** Chips for Father, Mother, Son, Daughter… */
 function RelationPicker({ value, onChange, exclude = [] }: { value?: Relation; onChange: (r: Relation) => void; exclude?: Relation[] }) {
   return (
@@ -122,6 +142,7 @@ export function FamilyPage() {
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [relation, setRelation] = useState<Relation>('father')
+  const [withPoints, setWithPoints] = useState(false)
   const [roleFor, setRoleFor] = useState<Profile | null>(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -150,8 +171,10 @@ export function FamilyPage() {
     const go = async () => {
       setErr(''); setBusy(true)
       try {
-        if (mode === 'create') await store.createFamily(user, name.trim() || `${user.name.split(' ')[0]}'s family`, relation)
-        else await store.joinFamily(user, code, relation)
+        if (mode === 'create') {
+          const f = await store.createFamily(user, name.trim() || `${user.name.split(' ')[0]}'s family`, relation)
+          await store.setControls(f.id, FAMILY_SETTINGS, { pointsOn: withPoints, updatedBy: user.uid })
+        } else await store.joinFamily(user, code, relation)
       } catch { setErr('We couldn’t find a family with that code. Check it and try again.') } finally { setBusy(false) }
     }
     return (
@@ -177,6 +200,11 @@ export function FamilyPage() {
             {mode === 'create' ? 'As the creator you decide everyone’s role later. Parents manage the children’s phones.' : 'The family’s creator can correct this later.'}
           </p>
         </div>
+        {mode === 'create' && (
+          <div className="field"><span>Points & badges in this family?</span>
+            <PointsChoice value={withPoints} onChange={setWithPoints} />
+          </div>
+        )}
         {err && <p className="error">{err}</p>}
         <button className="btn" disabled={busy || (mode === 'join' && code.trim().length < 6)} onClick={go}>{mode === 'create' ? t('createFamily') : t('joinFamily')}</button>
         {!store.cloud && <p className="faint center">{t('demoNote')} Two sample members are added so you can see how it looks.</p>}
@@ -240,6 +268,17 @@ export function FamilyPage() {
       {user.uid === fam.ownerUid && <p className="faint center" style={{ fontSize: 12 }}>Tap a role (✎) to set who is the father, mother, son, daughter…</p>}
 
       <FamilyChallenge members={members} me={user} />
+
+      {(user.role === 'parent' || user.uid === fam.ownerUid) && (
+        <div className="card">
+          <h3>⭐ Points & badges</h3>
+          <p className="faint" style={{ fontSize: 13, marginTop: 4 }}>For the whole family. When off, nothing is counted: no points, levels, badges or weekly challenge. Change it any time.</p>
+          <div style={{ marginTop: 10 }}>
+            <PointsChoice value={controls[FAMILY_SETTINGS]?.pointsOn !== false} onChange={(v) =>
+              store.setControls(fam.id, FAMILY_SETTINGS, { pointsOn: v, updatedBy: user.uid }).then(() => toast(v ? 'Points & badges are on for the family ⭐' : 'Points are off. Worship only 🤍'))} />
+          </div>
+        </div>
+      )}
 
       {activity.length > 0 && (
         <div className="card">
@@ -308,7 +347,7 @@ export function FamilyPage() {
       <Sheet open={!!roleFor} onClose={() => setRoleFor(null)}>
         {roleFor && (
           <div className="stack">
-            <div className="row" style={{ gap: 12 }}><div className="avatar">{roleFor.avatar}</div><div><h2>{roleFor.name}</h2><p className="faint">Who is {roleFor.uid === user.uid ? 'you' : roleFor.name.split(' ')[0]} in this family?</p></div></div>
+            <div className="row" style={{ gap: 12 }}><div className="avatar"><Av p={roleFor} /></div><div><h2>{roleFor.name}</h2><p className="faint">Who is {roleFor.uid === user.uid ? 'you' : roleFor.name.split(' ')[0]} in this family?</p></div></div>
             <RelationPicker value={(fam.roles?.[roleFor.uid] || roleFor.relation) as Relation | undefined} onChange={async (r) => {
               await store.setMemberRelation(fam.id, roleFor.uid, r)
               toast(`${roleFor.name.split(' ')[0]} is now ${relationById(r)?.label}`); setRoleFor(null)
@@ -387,7 +426,7 @@ function ControlsPanel({ child, fam, me, ctl }: { child: Profile; fam: Fam; me: 
 
   return (
     <div className="stack">
-      <div className="row"><div className="avatar">{child.avatar}</div><div><h2>{child.name}</h2><p className="faint">{ctl?.setupDone ? `Phone set up · ${ctl.device}` : 'Phone not set up yet'}</p></div></div>
+      <div className="row"><div className="avatar"><Av p={child} /></div><div><h2>{child.name}</h2><p className="faint">{ctl?.setupDone ? `Phone set up · ${ctl.device}` : 'Phone not set up yet'}</p></div></div>
       {!ctl?.setupDone && <p className="card soft tight" style={{ fontSize: 14 }}>Open SalahMate on {child.name.split(' ')[0]}’s Android phone, go to Family and tap “Set up this phone”. It takes 30 seconds and only needs doing once. iPhones can’t block other apps yet (Apple must approve Screen Time access); they get the in-app lock.</p>}
 
       <div className="card tight">

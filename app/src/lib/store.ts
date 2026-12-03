@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore'
 import { auth, cloudEnabled, fdb } from './firebase'
 import { dayKey, PRAYERS, type Prayer } from './prayer'
-import { dayPoints, dayStats, mergeStats, newBadges, weekKeyOf, weekPointsFrom, type RewardsConfig, type Stats } from './rewards'
+import { dayPoints, dayStats, mergeStats, newBadges, pointsOn, weekKeyOf, weekPointsFrom, type RewardsConfig, type Stats } from './rewards'
 import { uid as newId } from './uid'
 import { roleForRelation, type Relation } from './relations'
 import type { Presence, Activity, AppContent, Controls, DayLog, Family, Nudge, NudgeReply, Profile, Status, UnlockRequest } from './types'
@@ -222,6 +222,11 @@ export const store = {
   async refreshRewards(uid: string, before?: DayLog, after?: DayLog, bump: { nudgesSent?: number; tasbih?: number } = {}): Promise<{ delta: number; badges: string[] }> {
     const [h, prof] = await Promise.all([store.history(uid, 120), store.getProfile(uid)])
     const streak = streakFrom(h)
+    // Family turned points off: keep the streak (it's just a fact), but count no points or badges.
+    if (!pointsOn()) {
+      await store.updateProfile(uid, { streak, bestStreak: Math.max(prof?.bestStreak || 0, streak) })
+      return { delta: 0, badges: [] }
+    }
     const delta = before || after ? dayPoints(after) - dayPoints(before) : 0
     // First time: count what's already in the log (last 120 days) instead of starting from zero.
     const fromHistory = () => Object.values(h).reduce<Stats>((a, d) => mergeStats(a, dayStats(d)), {})

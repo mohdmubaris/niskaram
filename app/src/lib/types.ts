@@ -43,6 +43,8 @@ export interface Profile {
   tasbihTotal?: number
   /** relation in the family (father, mother, son…) */
   relation?: string
+  /** optional profile picture: a small square JPEG data URL (empty = use the emoji avatar) */
+  photo?: string
 }
 
 export interface Family {
@@ -91,6 +93,8 @@ export interface Controls {
   apps?: AppInfo[]
   /** set by a parent: this member is a child (their phone then switches its own role to child) */
   markedChild?: boolean
+  /** family-wide settings live in the doc with id FAMILY_SETTINGS: points & badges on/off */
+  pointsOn?: boolean
   /** set by parents */
   blocked?: string[]
   prayerLock?: boolean

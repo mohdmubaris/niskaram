@@ -6,6 +6,7 @@ import {
 import { store } from '../lib/store'
 import type { Profile } from '../lib/types'
 import { useRewardsConfig } from './Rewards'
+import { Av } from './Avatar'
 import { Sheet, Skeleton, toast } from './ui'
 
 const fmt = (n: number) => n.toLocaleString('en')
@@ -51,7 +52,7 @@ function Leaderboard({ users }: { users: Profile[] }) {
           return (
             <div key={u.uid} className="lb-row admin-lb" style={{ ['--i' as string]: Math.min(rank, 12) }}>
               <span className="lb-rank">{rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank}</span>
-              <span className="avatar" style={{ width: 36, height: 36, fontSize: 18 }}>{u.avatar}</span>
+              <span className="avatar" style={{ width: 36, height: 36, fontSize: 18 }}><Av p={u} /></span>
               <span className="grow lb-name"><b>{u.name}</b><small>{lv.icon} {lv.name} · {(u.badges || []).length} badges · 🔥 {u.streak || 0} · {u.role}</small></span>
               <b className="lb-pts">{fmt(boardValue(u, board))}</b>
             </div>

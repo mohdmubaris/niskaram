@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Profile } from '../lib/types'
+import { Av } from './Avatar'
 
 const PRESETS = ['Time for salah 🤲', 'Let’s pray together 🕌', 'Don’t miss Asr 🌤️', 'Proud of you, MashaAllah ⭐', 'Fajr time, wake up 🌅']
 const MAX_SEC = 20
@@ -99,7 +100,7 @@ export function NudgeComposer({ to, onSend }: { to: Profile; onSend: (text: stri
   return (
     <div className="stack composer">
       <div className="row" style={{ gap: 12 }}>
-        <div className="avatar">{to.avatar}</div>
+        <div className="avatar"><Av p={to} /></div>
         <div><h2>Remind {to.name.split(' ')[0]}</h2><p className="faint">A kind word goes a long way 🤍</p></div>
       </div>
 

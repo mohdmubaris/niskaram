@@ -6,11 +6,22 @@ import { PRAYERS, type Prayer } from '../lib/prayer'
 import type { Status } from '../lib/types'
 import { PRAYER_EMOJI } from './ui'
 
-const OPTIONS: { s: Status; icon: string; title: string; sub: string }[] = [
-  { s: 'jamaah', icon: '🕌', title: 'In jamaah', sub: 'With the congregation' },
-  { s: 'prayed', icon: '✓', title: 'Prayed on time', sub: 'Alone, within its time' },
-  { s: 'late', icon: '◔', title: 'Prayed late', sub: 'After its time had passed' },
-  { s: 'missed', icon: '↺', title: 'Missed', sub: 'I’ll be honest, and make it up as qada' },
+const svg = (d: React.ReactNode) => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>
+)
+/** Simple line icons: mosque, check, clock, make-up (rotate). */
+const ICONS: Record<Status, React.ReactNode> = {
+  jamaah: svg(<><path d="M12 3c-2.5 2-4 3.6-4 5.5h8C16 6.6 14.5 5 12 3Z" /><path d="M5 21V11h14v10" /><path d="M3 21h18" /><path d="M10 21v-4a2 2 0 0 1 4 0v4" /><path d="M5 11V8M19 11V8" /></>),
+  prayed: svg(<><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.6 2.6L16 9.6" /></>),
+  late: svg(<><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2" /><path d="M9 2h6" /></>),
+  missed: svg(<><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M12 8v4" /></>),
+}
+
+const OPTIONS: { s: Status; title: string }[] = [
+  { s: 'jamaah', title: 'Prayed in jamaah' },
+  { s: 'prayed', title: 'Prayed on time' },
+  { s: 'late', title: 'Prayed late' },
+  { s: 'missed', title: 'Missed, I’ll make it up' },
 ]
 
 /**
@@ -49,18 +60,17 @@ export function PrayerLogCard({ prayer, time, current, ask, onPick, onLater, onC
           <button className="plc-x" onClick={onClose} aria-label="Close">×</button>
         </div>
 
-        <div className="plc-verse">
+        <div className="plc-verse" title={note}>
           <p className="arabic">أَلَمْ يَعْلَم بِأَنَّ ٱللَّهَ يَرَىٰ</p>
-          <p className="plc-tr">“Does he not know that Allah sees?” <span>Al-‘Alaq 96:14</span></p>
-          <p className="plc-note">{note}</p>
+          <p className="plc-tr">Does he not know that Allah sees? <span>96:14</span></p>
         </div>
 
         <div className="plc-list">
           {OPTIONS.map((o, i) => (
             <button key={o.s} className={`plc-opt ${o.s} ${current === o.s ? 'sel' : ''}`} style={{ ['--i' as string]: i }} onClick={() => onPick(o.s)}>
-              <span className="plc-ic" aria-hidden>{o.icon}</span>
-              <span className="grow"><b>{o.title}</b><small>{o.sub}</small></span>
-              {current === o.s ? <span className="plc-check">✓</span> : <span className="plc-chev" aria-hidden>›</span>}
+              <span className="plc-ic" aria-hidden>{ICONS[o.s]}</span>
+              <b className="grow">{o.title}</b>
+              {current === o.s && <span className="plc-check">✓</span>}
             </button>
           ))}
         </div>

@@ -818,3 +818,40 @@ input.switch:checked::after { transform: translateX(20px); }
 .rel-opt span { font-size: 20px; }
 .rel-opt.on { border-color: var(--accent-strong); background: var(--accent-100); }
 .rel-opt.role-parent.on { border-color: var(--green-500); background: color-mix(in srgb, var(--green-500) 14%, var(--surface-2)); }
+
+/* ---------- Prayer card: simpler (overrides above) ---------- */
+.plc { padding: 18px 16px 14px; }
+.plc-emoji { width: 42px; height: 42px; border-radius: 14px; font-size: 22px; }
+.plc-verse { margin: 16px 0 14px; padding: 4px 6px 2px; background: none; border: 0; }
+.plc-verse .arabic { font-size: 28px; line-height: 1.6; }
+.plc-tr { font-size: 13px; font-weight: 600; color: var(--text-2); margin-top: 0; }
+.plc-tr span { color: var(--text-3); }
+.plc-list { gap: 6px; }
+.plc-opt { padding: 15px 16px; gap: 12px; border-radius: 14px; }
+.plc-opt::before { display: none; }
+.plc-opt b { font-size: 15.5px; font-weight: 700; }
+.plc-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: var(--plc-c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--plc-c) 18%, transparent); }
+.plc-foot { margin-top: 12px; }
+
+/* ---------- Points on/off choice ---------- */
+.pts-choice { display: grid; gap: 8px; margin-top: 6px; }
+.pts-opt { display: flex; align-items: center; gap: 12px; width: 100%; text-align: start; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); border: 1.5px solid transparent; transition: all 0.2s; }
+.pts-opt.on { border-color: var(--accent-strong); background: var(--accent-100); }
+.pts-ic { font-size: 22px; }
+.pts-opt b { display: block; font-size: 15px; }
+.pts-opt small { display: block; font-size: 12.5px; color: var(--text-2); margin-top: 2px; line-height: 1.4; }
+.pts-radio { width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--text-3); position: relative; }
+.pts-opt.on .pts-radio { border-color: var(--accent-strong); }
+.pts-opt.on .pts-radio::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--accent-strong); }
+
+/* ---------- Profile photos ---------- */
+.avatar { overflow: hidden; }
+.av-img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+.photo-pick { position: relative; cursor: pointer; overflow: visible; }
+.photo-pick .av-img { border-radius: inherit; }
+.photo-cam {
+  position: absolute; right: -4px; bottom: -4px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 13px; background: var(--surface); box-shadow: var(--shadow); border: 1px solid var(--border);
+}
+.plc-opt .plc-ic { width: 36px; height: 36px; border-radius: 11px; font-size: 0; color: var(--plc-c); background: color-mix(in srgb, var(--plc-c) 15%, transparent); }
+:root[data-theme='dark'] .plc-opt.jamaah { --plc-c: var(--green-400); }
