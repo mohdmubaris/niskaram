@@ -1,0 +1,135 @@
+import { useState, type FormEvent } from 'react'
+import { Icon, Star } from '../components/ui'
+import { LANGS, useLang, useT } from '../lib/i18n'
+import { isNative, store } from '../lib/store'
+
+export function Splash({ leaving }: { leaving: boolean }) {
+  return (
+    <div className={`splash ${leaving ? 'out' : ''}`}>
+      <svg className="pattern" viewBox="0 0 400 400" aria-hidden>
+        <defs>
+          <pattern id="p" width="50" height="50" patternUnits="userSpaceOnUse">
+            <path d="M25 3l6 16 16 6-16 6-6 16-6-16-16-6 16-6z" fill="none" stroke="#fff" strokeOpacity="0.12" />
+          </pattern>
+        </defs>
+        <rect width="400" height="400" fill="url(#p)" />
+      </svg>
+      <div style={{ position: 'relative' }}>
+        <Star className="big-star" />
+        <div className="bismillah">بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
+        <div className="meaning">In the name of Allah, the Most Gracious, the Most Merciful</div>
+        <div className="brand">
+          <div style={{ fontWeight: 800, fontSize: 22, letterSpacing: '0.02em' }}>Niskaram</div>
+          <div className="chip glass" style={{ marginTop: 10 }}>Free forever · No ads</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const ERR: Record<string, string> = {
+  'auth/invalid-credential': 'That email and password don’t match. Try again or reset your password.',
+  'auth/wrong-password': 'That email and password don’t match.',
+  'auth/user-not-found': 'No account with that email yet. Create one below.',
+  'auth/email-already-in-use': 'An account already uses this email. Try signing in.',
+  'auth/weak-password': 'Please use at least 6 characters.',
+  'auth/invalid-email': 'That email address doesn’t look right.',
+  'auth/popup-closed-by-user': 'Sign in was cancelled.',
+  'auth/too-many-requests': 'Too many tries. Please wait a moment.',
+  'needs-cloud': 'This needs cloud accounts, which will be switched on soon. Use email for now.',
+  'native-social-pending': 'Google and Apple sign in on phones arrives in the next build. Please use email for now.',
+}
+const errText = (e: unknown) => {
+  const code = (e as { code?: string; message?: string }).code || (e as Error).message
+  return ERR[code] || 'Something went wrong. Please try again.'
+}
+
+export function AuthPage() {
+  const t = useT()
+  const { lang, setLang } = useLang()
+  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signup')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState(localStorage.getItem('nk.lastEmail') || '')
+  const [pw, setPw] = useState('')
+  const [remember, setRemember] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [ok, setOk] = useState('')
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setErr(''); setOk(''); setBusy(true)
+    try {
+      if (remember) localStorage.setItem('nk.lastEmail', email); else localStorage.removeItem('nk.lastEmail')
+      if (mode === 'signup') await store.signUp(name.trim() || 'Friend', email.trim(), pw, remember)
+      else if (mode === 'signin') await store.signIn(email.trim(), pw, remember)
+      else { await store.resetPassword(email.trim()); setOk(t('resetSent')) }
+    } catch (x) { setErr(errText(x)) } finally { setBusy(false) }
+  }
+
+  const social = async (p: 'google' | 'apple') => {
+    setErr('')
+    try { await store.social(p) } catch (x) { setErr(errText(x)) }
+  }
+
+  return (
+    <div className="main page" style={{ paddingBottom: 40 }}>
+      <div className="row between" style={{ marginBottom: 18 }}>
+        <div className="row" style={{ gap: 10 }}>
+          <Star size={34} className="star-spin" />
+          <b style={{ fontSize: 20 }}>{t('appName')}</b>
+        </div>
+        <select className="input" style={{ width: 'auto', height: 40, fontSize: 14 }} value={lang} onChange={(e) => setLang(e.target.value as typeof lang)} aria-label={t('language')}>
+          {LANGS.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+        </select>
+      </div>
+
+      <div className="hero" style={{ marginBottom: 22 }}>
+        <div className="arabic" style={{ fontSize: 26, color: 'var(--yellow-200)' }}>حَيَّ عَلَى الصَّلَاةِ</div>
+        <h1 style={{ color: '#fff', marginTop: 4 }}>{t('tagline')}</h1>
+        <div className="chip glass" style={{ marginTop: 12 }}>✨ {t('freeForever')}</div>
+      </div>
+
+      <form className="stack" onSubmit={submit}>
+        {mode !== 'forgot' && (
+          <div className="seg">
+            <button type="button" className={mode === 'signup' ? 'on' : ''} onClick={() => setMode('signup')}>{t('signUp')}</button>
+            <button type="button" className={mode === 'signin' ? 'on' : ''} onClick={() => setMode('signin')}>{t('signIn')}</button>
+          </div>
+        )}
+        {mode === 'forgot' && <h2>{t('forgot')}</h2>}
+        {mode === 'signup' && (
+          <label className="field"><span>{t('name')}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required /></label>
+        )}
+        <label className="field"><span>{t('email')}</span><input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required /></label>
+        {mode !== 'forgot' && (
+          <label className="field"><span>{t('password')}</span><input className="input" type="password" minLength={6} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required /></label>
+        )}
+        {mode !== 'forgot' && (
+          <div className="row between">
+            <label className="check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />{t('rememberMe')}</label>
+            {mode === 'signin' && <button type="button" className="faint" style={{ fontWeight: 700, color: 'var(--green-600)' }} onClick={() => setMode('forgot')}>{t('forgot')}</button>}
+          </div>
+        )}
+        {err && <p className="error">{err}</p>}
+        {ok && <p className="success">{ok}</p>}
+        <button className="btn" disabled={busy}>
+          {busy ? <span className="dots"><span /><span /><span /></span> : mode === 'signup' ? t('signUp') : mode === 'signin' ? t('signIn') : t('sendReset')}
+        </button>
+        {mode === 'forgot' && <button type="button" className="btn ghost" onClick={() => setMode('signin')}>{t('backToSignIn')}</button>}
+      </form>
+
+      {mode !== 'forgot' && (
+        <div className="stack" style={{ marginTop: 22 }}>
+          <div className="divider">{t('orWith')}</div>
+          <div className="row">
+            <button className="btn ghost" onClick={() => social('google')}><Icon.google /> Google</button>
+            <button className="btn ghost" onClick={() => social('apple')}><Icon.apple /> Apple</button>
+          </div>
+          {!store.cloud && <p className="faint center">{t('demoNote')}</p>}
+          {store.cloud && isNative && <p className="faint center">Google and Apple sign in on phones is coming in the next build.</p>}
+        </div>
+      )}
+    </div>
+  )
+}

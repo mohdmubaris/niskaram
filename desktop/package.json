@@ -1,0 +1,77 @@
+{
+  "name": "niskaram-desktop",
+  "productName": "Niskaram",
+  "version": "0.1.0",
+  "description": "Niskaram - free family salah tracker",
+  "author": "Niskaram",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "copy-web": "node -e \"const fs=require('fs');fs.rmSync('web',{recursive:true,force:true});fs.cpSync('../app/dist','web',{recursive:true})\"",
+    "start": "npm run copy-web && electron .",
+    "dist:win": "npm run copy-web && electron-builder --win --publish never",
+    "dist:mac": "npm run copy-web && electron-builder --mac --publish never",
+    "dist:linux": "npm run copy-web && electron-builder --linux --publish never"
+  },
+  "build": {
+    "appId": "app.niskaram.desktop",
+    "productName": "Niskaram",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "web/**/*",
+      "icon.png"
+    ],
+    "icon": "icon.png",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Niskaram-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "Niskaram-Portable-${version}.exe"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.lifestyle",
+      "identity": null,
+      "artifactName": "Niskaram-${version}-mac.dmg"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Utility"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  }
+}

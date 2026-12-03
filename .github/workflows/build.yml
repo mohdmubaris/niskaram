@@ -1,0 +1,134 @@
+name: Build test apps
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  VITE_FB_API_KEY: ${{ secrets.VITE_FB_API_KEY }}
+  VITE_FB_AUTH_DOMAIN: ${{ secrets.VITE_FB_AUTH_DOMAIN }}
+  VITE_FB_PROJECT_ID: ${{ secrets.VITE_FB_PROJECT_ID }}
+  VITE_FB_STORAGE_BUCKET: ${{ secrets.VITE_FB_STORAGE_BUCKET }}
+  VITE_FB_MESSAGING_SENDER_ID: ${{ secrets.VITE_FB_MESSAGING_SENDER_ID }}
+  VITE_FB_APP_ID: ${{ secrets.VITE_FB_APP_ID }}
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - run: cd dist && zip -qr ../Niskaram-web.zip .
+      - uses: actions/upload-artifact@v4
+        with: { name: web, path: app/Niskaram-web.zip }
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Build web and sync Android
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+      - name: Build APK
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../Niskaram-android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: Niskaram-android.apk }
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - name: Build web and sync iOS
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+          npx cap sync ios
+      - name: Build unsigned IPA
+        working-directory: app/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qr ../../../Niskaram-ios-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: ios, path: Niskaram-ios-unsigned.ipa }
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            cmd: dist:win
+          - os: macos-latest
+            cmd: dist:mac
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Build web
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+      - name: Build desktop app
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm ci
+          npm run ${{ matrix.cmd }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            desktop/release/*.exe
+            desktop/release/*.dmg
+
+  release:
+    needs: [web, android, ios, desktop]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: ls -la out
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Test build ${{ github.run_number }}
+          prerelease: true
+          files: out/*
+          body: |
+            Test builds of Niskaram for every platform.
+
+            - **Android**: `Niskaram-android.apk` (allow "install unknown apps" when asked)
+            - **Windows**: `Niskaram-Setup-*.exe` installer or `Niskaram-Portable-*.exe` (click "More info" then "Run anyway" on the SmartScreen warning)
+            - **macOS**: `Niskaram-*-mac.dmg` (right-click the app, then Open, the first time)
+            - **iPhone**: `Niskaram-ios-unsigned.ipa` (unsigned; install with Sideloadly or AltStore using your Apple ID until an Apple developer account is set up)
+            - **Web**: `Niskaram-web.zip` (the same site that will be hosted online)

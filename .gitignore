@@ -1,0 +1,10 @@
+node_modules
+dist
+.env.local
+.env
+*.log
+.DS_Store
+app/android/app/build
+app/android/.gradle
+app/android/build
+app/ios/App/build

@@ -1,0 +1,64 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function sameFamily(uid) {
+      let other = get(/databases/$(database)/documents/users/$(uid)).data;
+      return signedIn() && other.familyId != null && other.familyId == me().familyId;
+    }
+    function inFamily(fid) { return signedIn() && me().familyId == fid; }
+
+    // Only the owner (listed in /admins, added by hand in the Firebase console) can manage everything.
+    match /admins/{uid} { allow read: if signedIn() && request.auth.uid == uid; allow write: if false; }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || sameFamily(uid) || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid && !('disabled' in request.resource.data);
+      // Users can't un-suspend themselves; admins can edit anyone.
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
+        && request.resource.data.get('disabled', false) == resource.data.get('disabled', false));
+      allow delete: if isAdmin();
+
+      match /days/{day} {
+        allow read: if signedIn() && (request.auth.uid == uid || sameFamily(uid) || isAdmin());
+        allow write: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    match /familyCodes/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn();
+      allow update, delete: if isAdmin();
+    }
+
+    match /families/{fid} {
+      allow read: if signedIn() && (request.auth.uid in resource.data.members || isAdmin());
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.members == [request.auth.uid];
+      // Members can add or remove only themselves; the owner and admins can do anything.
+      allow update: if signedIn() && (
+        resource.data.ownerUid == request.auth.uid || isAdmin() ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']) &&
+          request.resource.data.members.toSet().difference(resource.data.members.toSet()).hasOnly([request.auth.uid]) &&
+          resource.data.members.toSet().difference(request.resource.data.members.toSet()).hasOnly([request.auth.uid])));
+      allow delete: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+
+      match /nudges/{id} {
+        allow read: if inFamily(fid);
+        allow create: if inFamily(fid) && request.resource.data.from == request.auth.uid;
+      }
+      // Screen-time locks: only non-child family members may set them.
+      match /locks/{childUid} {
+        allow read: if inFamily(fid);
+        allow write: if inFamily(fid) && me().role != 'child';
+      }
+    }
+
+    match /content/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}

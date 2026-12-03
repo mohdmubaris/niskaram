@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Niskaram</string>
+    <string name="title_activity_main">Niskaram</string>
+    <string name="package_name">app.niskaram</string>
+    <string name="custom_url_scheme">app.niskaram</string>
+    <string name="widget_desc">Next prayer and today's salah progress</string>
+</resources>
