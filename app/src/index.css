@@ -239,6 +239,13 @@ textarea.input { height: auto; min-height: 90px; padding: 12px 16px; resize: ver
 .prayer-row .p-icon { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--soft); font-size: 22px; flex-shrink: 0; }
 .prayer-row .p-name { font-weight: 700; font-size: 16px; }
 .prayer-row .p-time { color: var(--text-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.prayer-row .p-countdown {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  padding: 6px 10px; border-radius: 999px; font-weight: 800; font-size: 14px;
+  font-variant-numeric: tabular-nums; letter-spacing: 0.01em;
+  background: rgba(76, 195, 138, 0.14); color: var(--green-700, var(--green-300));
+}
+[data-theme='dark'] .prayer-row .p-countdown { color: var(--green-300); }
 .status-dot {
   width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
   border: 2px dashed var(--green-300); color: transparent; transition: all 0.3s;
@@ -329,18 +336,140 @@ textarea.input { height: auto; min-height: 90px; padding: 12px 16px; resize: ver
 .code { font-size: 28px; font-weight: 800; letter-spacing: 0.25em; font-variant-numeric: tabular-nums; }
 .list-item { display: flex; align-items: center; gap: 14px; padding: 14px 4px; border-bottom: 1px solid var(--border); width: 100%; text-align: start; }
 .list-item:last-child { border-bottom: 0; }
-.tasbih-btn {
-  width: 200px; height: 200px; border-radius: 50%; margin: 10px auto; display: grid; place-items: center;
-  background: var(--hero); color: #fff; font-size: 54px; font-weight: 800; box-shadow: var(--shadow-lg);
-  transition: transform 0.1s; position: relative;
+/* ---------- Prayer check pop-up ---------- */
+.pc-wrap {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px;
+  background: rgba(6, 30, 20, 0.5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: fade 0.25s both;
 }
-.tasbih-btn:active { transform: scale(0.95); }
-.tasbih-btn::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; border: 2px solid var(--green-300); animation: breathe 3s ease-in-out infinite; }
-@keyframes breathe { 50% { transform: scale(1.05); opacity: 0.4; } }
-.compass { position: relative; width: min(300px, 80vw); aspect-ratio: 1; margin: 10px auto; }
-.compass .dial { position: absolute; inset: 0; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-lg), inset 0 0 0 10px var(--surface-2); transition: transform 0.25s ease-out; }
-.compass .needle { position: absolute; inset: 0; transition: transform 0.25s ease-out; }
-.compass.aligned .dial { box-shadow: var(--shadow-lg), inset 0 0 0 10px var(--green-300), 0 0 0 8px rgba(76, 195, 138, 0.25); }
+.pc {
+  position: relative; width: min(400px, 100%); max-height: calc(100dvh - 40px); overflow: auto;
+  background: var(--surface); border-radius: 28px; padding: 26px 20px 20px; text-align: center;
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.45);
+  animation: pcIn 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+@keyframes pcIn { from { opacity: 0; transform: translateY(24px) scale(0.92); } }
+.pc-x {
+  position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 22px; line-height: 1; color: var(--text-2); background: var(--surface-2);
+}
+[dir='rtl'] .pc-x { right: auto; left: 12px; }
+.pc-icon {
+  width: 76px; height: 76px; margin: 0 auto 12px; border-radius: 24px; display: grid; place-items: center;
+  font-size: 40px; background: var(--soft); animation: pcFloat 3s ease-in-out infinite;
+}
+@keyframes pcFloat { 50% { transform: translateY(-5px) rotate(-3deg); } }
+.pc h2 { font-size: 24px; }
+.pc-nudge {
+  margin: 14px 0 2px; padding: 12px 14px; border-radius: 16px; font-size: 14px; font-weight: 600; line-height: 1.5;
+  background: var(--yellow-100); color: var(--text); border: 1px solid rgba(216, 169, 59, 0.3);
+}
+.pc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0 12px; }
+.pc-opt {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 8px; border-radius: 20px;
+  font-weight: 800; font-size: 15px; background: var(--surface-2); border: 2px solid transparent;
+  transition: transform 0.15s, border-color 0.2s, background 0.2s;
+  animation: rise 0.4s both; animation-delay: calc(0.08s + var(--i) * 50ms);
+}
+.pc-opt:active { transform: scale(0.95); }
+.pc-emoji { font-size: 30px; transition: transform 0.25s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.pc-opt:hover .pc-emoji { transform: scale(1.15) rotate(-6deg); }
+.pc-opt.g1 { background: rgba(34, 165, 108, 0.12); }
+.pc-opt.g2 { background: rgba(76, 195, 138, 0.12); }
+.pc-opt.y { background: rgba(255, 233, 143, 0.35); }
+.pc-opt.r { background: rgba(243, 214, 211, 0.5); }
+:root[data-theme='dark'] .pc-opt.y { background: rgba(255, 233, 143, 0.1); }
+:root[data-theme='dark'] .pc-opt.r { background: rgba(243, 214, 211, 0.08); }
+.pc-opt.sel { border-color: var(--green-500); }
+.pc-notyet { width: 100%; }
+.pc-opt.row-opt { flex-direction: row; justify-content: center; padding: 15px 12px; font-size: 16px; width: 100%; }
+
+/* ---------- Share on the support card ---------- */
+.share-box { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.18); }
+.share-btn { margin-top: 14px; width: 100%; gap: 8px; }
+.share-ic { display: inline-block; animation: shareNudge 2.4s ease-in-out infinite; }
+@keyframes shareNudge { 0%, 70%, 100% { transform: translateY(0); } 80% { transform: translateY(-4px) rotate(-8deg); } 90% { transform: translateY(0) rotate(4deg); } }
+
+/* ---------- Tasbih ---------- */
+.tasbih { text-align: center; overflow: hidden; }
+.tasbih-phrase { margin-top: 14px; animation: phraseIn 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.tasbih-phrase .arabic { font-size: 28px; line-height: 1.6; }
+.tasbih-translit { font-size: 13px; font-weight: 700; color: var(--text-2); }
+@keyframes phraseIn { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
+.tasbih-stage { position: relative; width: 240px; height: 240px; margin: 14px auto 6px; display: grid; place-items: center; }
+.tasbih-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.tasbih-ring .track { fill: none; stroke: var(--surface-2); stroke-width: 14; }
+.tasbih-ring .fill {
+  fill: none; stroke: url(#tasbihGrad); stroke-width: 14; stroke-linecap: round;
+  transition: stroke-dashoffset 0.45s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.tasbih-ring .bead {
+  fill: #fff; stroke: var(--gold); stroke-width: 3; transform-box: view-box;
+  transition: transform 0.45s cubic-bezier(0.3, 1.3, 0.5, 1); filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+}
+.tasbih-btn {
+  position: relative; z-index: 1; width: 164px; height: 164px; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--hero); color: #fff; box-shadow: var(--shadow-lg), inset 0 -8px 20px rgba(0, 0, 0, 0.18), inset 0 8px 20px rgba(255, 255, 255, 0.15);
+  transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1); -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  animation: breathe 3.2s ease-in-out infinite;
+}
+.tasbih-btn:active { transform: scale(0.92); animation: none; }
+.tasbih-num { font-size: 58px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; animation: numPop 0.35s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.tasbih-of { font-size: 14px; font-weight: 700; opacity: 0.75; margin-top: 4px; }
+@keyframes numPop { from { transform: scale(0.6); opacity: 0.4; } }
+@keyframes breathe { 50% { box-shadow: var(--shadow-lg), 0 0 0 10px rgba(76, 195, 138, 0.12), inset 0 -8px 20px rgba(0, 0, 0, 0.18); } }
+.tasbih-ripple {
+  position: absolute; z-index: 0; width: 164px; height: 164px; border-radius: 50%; pointer-events: none;
+  border: 3px solid var(--green-300); animation: ripple 0.7s ease-out forwards;
+}
+@keyframes ripple { to { transform: scale(1.45); opacity: 0; } }
+.tasbih.complete .tasbih-btn { background: linear-gradient(140deg, #b8862a, var(--gold) 50%, #f3d27a); animation: glowGold 1.4s ease-in-out infinite; }
+@keyframes glowGold { 50% { box-shadow: var(--shadow-lg), 0 0 0 14px rgba(216, 169, 59, 0.2); } }
+.tasbih-burst { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.tasbih-burst i {
+  position: absolute; left: 50%; top: 50%; font-style: normal; font-size: 20px;
+  animation: burst 1s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+@keyframes burst {
+  from { transform: translate(-50%, -50%) rotate(var(--a)) translateY(0) scale(0.3); opacity: 1; }
+  to { transform: translate(-50%, -50%) rotate(var(--a)) translateY(-130px) scale(1.1); opacity: 0; }
+}
+.tasbih-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+.tasbih-yay { animation: pop 0.45s cubic-bezier(0.3, 1.8, 0.5, 1); }
+
+/* ---------- Qibla compass ---------- */
+.compass { position: relative; width: min(310px, 82vw); aspect-ratio: 1; margin: 14px auto 4px; }
+.compass-glow {
+  position: absolute; inset: -18px; border-radius: 50%; opacity: 0; transition: opacity 0.4s;
+  background: radial-gradient(circle, rgba(76, 195, 138, 0.35), transparent 70%);
+}
+.compass.close .compass-glow { opacity: 0.5; }
+.compass.aligned .compass-glow { opacity: 1; animation: glowPulse 1.6s ease-in-out infinite; }
+@keyframes glowPulse { 50% { transform: scale(1.06); } }
+.compass .dial {
+  position: absolute; inset: 0; border-radius: 50%; color: var(--text);
+  background: radial-gradient(circle at 50% 35%, var(--surface), var(--surface-2));
+  box-shadow: var(--shadow-lg), inset 0 0 0 10px var(--surface-2), inset 0 0 0 11px var(--border);
+  transition: box-shadow 0.4s;
+}
+.compass.live .dial { transition: transform 0.18s linear, box-shadow 0.4s; }
+.compass.aligned .dial { box-shadow: var(--shadow-lg), inset 0 0 0 10px var(--green-300), 0 0 0 6px rgba(76, 195, 138, 0.3); }
+.compass .overlay { position: absolute; inset: 0; pointer-events: none; }
+.compass .pointer { fill: var(--gold); transition: fill 0.3s; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25)); }
+.compass.aligned .pointer { fill: var(--green-500); }
+.compass .hub { fill: var(--gold); stroke: var(--surface); stroke-width: 4; }
+.compass .kaaba-mark { transform-box: fill-box; transform-origin: center; transition: transform 0.3s; }
+.compass.aligned .kaaba-mark { animation: kaabaBounce 1s ease-in-out infinite; }
+@keyframes kaabaBounce { 50% { transform: scale(1.18); } }
+.qibla-status { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 34px; animation: phraseIn 0.4s both; }
+.qibla-status b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.compass.aligned ~ .qibla-status b { color: var(--green-600); }
+:root[data-theme='dark'] .compass.aligned ~ .qibla-status b { color: var(--green-300); }
+.qibla-sparkle { animation: pop 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); font-size: 22px; }
+@media (prefers-reduced-motion: reduce) {
+  .tasbih-btn, .compass.aligned .compass-glow, .compass.aligned .kaaba-mark, .tasbih.complete .tasbih-btn { animation: none; }
+}
 .lock-screen {
   position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; text-align: center; color: #fff;
   background: radial-gradient(120% 80% at 50% 0%, #22a56c 0%, #0f6b45 45%, #063d27 100%); padding: 30px;

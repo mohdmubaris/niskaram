@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore'
 import { auth, cloudEnabled, fdb } from './firebase'
 import { dayKey, PRAYERS, type Prayer } from './prayer'
-import type { AppContent, DayLog, Family, LockCommand, Nudge, Profile, Role, Status } from './types'
+import type { AppContent, DayLog, Family, LockCommand, Nudge, NudgeReply, Profile, Role, Status } from './types'
 
 type Unsub = () => void
 const AVATARS = ['🌙', '🌿', '⭐', '🌸', '🕌', '🌼', '🍃', '☀️']
@@ -141,7 +141,11 @@ export const store = {
   },
 
   async signOut() {
-    if (cloudEnabled && auth) return fbSignOut(auth)
+    if (cloudEnabled && auth) {
+      // Stop family reminders arriving on this device once signed out.
+      if (auth.currentUser) await (await import('./push')).forgetPushDevice(auth.currentUser.uid)
+      return fbSignOut(auth)
+    }
     localStorage.removeItem('nk.demo.session'); sessionStorage.removeItem('nk.demo.session'); emit()
   },
 
@@ -284,6 +288,14 @@ export const store = {
         cb(s.docs.map((d) => ({ ...(d.data() as Nudge), id: d.id }))))
     }
     return watchLocal(() => cb(L.get<Nudge[]>('nudges.' + fid, [])))
+  },
+
+  /** The receiver answers a reminder; the sender sees it live. */
+  async replyNudge(fid: string, id: string, reply: NudgeReply) {
+    const patch = { reply, repliedAt: Date.now() }
+    if (cloudEnabled && fdb) { await updateDoc(doc(fdb, 'families', fid, 'nudges', id), patch); return }
+    const all = L.get<Nudge[]>('nudges.' + fid, []).map((n) => (n.id === id ? { ...n, ...patch } : n))
+    L.set('nudges.' + fid, all); emit()
   },
 
   /* ---------------- parental lock ---------------- */

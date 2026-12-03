@@ -1,13 +1,17 @@
-import { useEffect, useState } from 'react'
+import { LocalNotifications } from '@capacitor/local-notifications'
+import { useEffect, useRef, useState } from 'react'
 import { HashRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { Icon, ToastHost } from './components/ui'
+import { Icon, toast, ToastHost } from './components/ui'
 import { AppProvider, useApp } from './lib/app'
-import { useT } from './lib/i18n'
+import { translate, useT } from './lib/i18n'
+import { cancelCheckin, platform, setupNotifications, snoozeCheckin } from './lib/native'
+import type { Prayer } from './lib/prayer'
+import { initPush } from './lib/push'
 import { store } from './lib/store'
 import { Admin } from './pages/Admin'
 import { AuthPage, Splash } from './pages/Auth'
 import { Duas } from './pages/Duas'
-import { FamilyPage, LockGuard } from './pages/Family'
+import { FamilyPage, LockGuard, NudgeInbox } from './pages/Family'
 import { Home } from './pages/Home'
 import { More } from './pages/More'
 import { Onboarding } from './pages/Onboarding'
@@ -64,6 +68,7 @@ function Shell() {
       </main>
       <TabBar />
       <LockGuard />
+      <NudgeInbox />
     </div>
   )
 
@@ -72,8 +77,50 @@ function Shell() {
       {body}
       {!splashGone && <Splash leaving={leaving} />}
       <ToastHost />
+      <NotificationActions />
     </>
   )
+}
+
+/**
+ * Handles the buttons on "Have you prayed?" notifications (lock screen, banner, notification
+ * shade): marks the prayer, or asks again in 10 minutes. Taps that arrive before sign-in
+ * finishes are queued until the user is known.
+ */
+function NotificationActions() {
+  const { user, prefs } = useApp()
+  const queue = useRef<{ action: string; prayer: Prayer; day: string }[]>([])
+  const [tick, setTick] = useState(0)
+
+  useEffect(() => {
+    if (platform === 'web') return
+    setupNotifications()
+    const h = LocalNotifications.addListener('localNotificationActionPerformed', (a) => {
+      const extra = a.notification.extra as { prayer?: Prayer; day?: string } | undefined
+      if (!extra?.prayer || !extra.day) return
+      queue.current.push({ action: a.actionId, prayer: extra.prayer, day: extra.day })
+      setTick((n) => n + 1)
+    })
+    return () => { h.then((x) => x.remove()) }
+  }, [])
+
+  useEffect(() => { if (user && store.cloud) initPush(user.uid) }, [user?.uid]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!user || !queue.current.length) return
+    const items = queue.current.splice(0)
+    for (const { action, prayer, day } of items) {
+      if (action === 'jamaah' || action === 'prayed') {
+        store.setStatus(user.uid, day, prayer, action).then(() => toast(`${translate(prefs.lang, prayer)} · ${translate(prefs.lang, action)} 🤍`))
+        cancelCheckin(prayer)
+      } else if (action === 'snooze') {
+        snoozeCheckin(prayer, day, prefs.lang)
+        toast(translate(prefs.lang, 'goPray'))
+      }
+      // A plain tap ('tap') just opens the app; Today then shows the check-in pop-up.
+    }
+  }, [user, tick]) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
 }
 
 /** Duas live one tap away from Today via a floating button, keeping the tab bar to five simple items. */

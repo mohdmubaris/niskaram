@@ -15,10 +15,11 @@ export function Admin() {
   const [q, setQ] = useState('')
   const [ann, setAnn] = useState(content.announcement || '')
   const [don, setDon] = useState(content.donationUrl || '')
+  const [shareUrl, setShareUrl] = useState(content.shareUrl || '')
   const [dua, setDua] = useState<Dua>({ id: '', title: '', category: 'Daily life', arabic: '', translit: '', meaning: '', ref: '' })
   const [ayah, setAyah] = useState<Ayah>({ arabic: '', meaning: '', ref: '' })
 
-  useEffect(() => { setAnn(content.announcement || ''); setDon(content.donationUrl || '') }, [content.announcement, content.donationUrl])
+  useEffect(() => { setAnn(content.announcement || ''); setDon(content.donationUrl || ''); setShareUrl(content.shareUrl || '') }, [content.announcement, content.donationUrl, content.shareUrl])
   useEffect(() => {
     if (!isAdmin) return
     store.stats().then(setStats).catch(() => setStats({ users: 0, families: 0 }))
@@ -82,7 +83,9 @@ export function Admin() {
             <textarea className="input" value={ann} onChange={(e) => setAnn(e.target.value)} placeholder="e.g. Ramadan Mubarak! 🌙 (leave empty to hide)" />
             <h3>Donation link</h3>
             <input className="input" type="url" value={don} onChange={(e) => setDon(e.target.value)} placeholder="https://…" />
-            <button className="btn" onClick={async () => { await store.saveContent({ announcement: ann.trim(), donationUrl: don.trim() }); toast('Saved for everyone') }}>Save</button>
+            <h3>Share link (app store page or website)</h3>
+            <input className="input" type="url" value={shareUrl} onChange={(e) => setShareUrl(e.target.value)} placeholder="https://… (empty = the app’s website)" />
+            <button className="btn" onClick={async () => { await store.saveContent({ announcement: ann.trim(), donationUrl: don.trim(), shareUrl: shareUrl.trim() }); toast('Saved for everyone') }}>Save</button>
           </div>
 
           <div className="card stack">

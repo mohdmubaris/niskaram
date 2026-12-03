@@ -10,6 +10,8 @@ interface Prefs extends PrayerSettings {
   lang: Lang
   theme: Theme
   reminderMin: number
+  /** Minutes after adhan to ask "Have you prayed?" (0 = off). */
+  checkinMin: number
   onboarded: boolean
 }
 
@@ -19,6 +21,7 @@ const DEFAULT_PREFS: Prefs = {
   method: 'auto',
   madhab: 'auto',
   reminderMin: 10,
+  checkinMin: 20,
   onboarded: false,
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 /** Eight-point Islamic star (Rub el Hizb style) used across the app. */
 export function Star({ className = '', size }: { className?: string; size?: number }) {
@@ -39,14 +40,16 @@ export function HomeSkeleton() {
 
 export function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
   if (!open) return null
-  return (
+  // Portal to <body> so animated (transformed) page containers can't clip or offset the sheet.
+  return createPortal(
     <>
       <div className="backdrop" onClick={onClose} />
       <div className="sheet" role="dialog" aria-modal>
         <div className="grab" />
         {children}
       </div>
-    </>
+    </>,
+    document.body,
   )
 }
 

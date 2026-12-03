@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon, Loader, Sheet, Star, toast } from '../components/ui'
 import { useApp } from '../lib/app'
-import { useT } from '../lib/i18n'
+import { useT, type TKey } from '../lib/i18n'
 import { Native, platform } from '../lib/native'
 import { dayKey, fmtCountdown, PRAYERS } from '../lib/prayer'
 import { countDone, store } from '../lib/store'
-import type { DayLog, Family as Fam, LockCommand, Nudge, Profile, Role } from '../lib/types'
+import type { DayLog, Family as Fam, LockCommand, Nudge, NudgeReply, Profile, Role } from '../lib/types'
 import { useNow } from './Home'
 
 const NUDGES = ['Time for salah 🤲', 'Let’s pray together 🕌', 'Don’t miss Asr 🌤️', 'Proud of you, MashaAllah ⭐']
@@ -131,7 +132,13 @@ export function FamilyPage() {
           {mine.map((n) => (
             <div key={n.id} className="list-item">
               <span style={{ fontSize: 20 }}>{n.to === user.uid ? '💌' : '📤'}</span>
-              <div className="grow"><b>{n.to === user.uid ? n.fromName : `To ${members.find((m) => m.uid === n.to)?.name || ''}`}</b><p className="muted" style={{ fontSize: 14 }}>{n.text}</p></div>
+              <div className="grow">
+                <b>{n.to === user.uid ? n.fromName : `To ${members.find((m) => m.uid === n.to)?.name || n.toName || ''}`}</b>
+                <p className="muted" style={{ fontSize: 14 }}>{n.text}</p>
+                {n.reply
+                  ? <span className="chip green" style={{ marginTop: 6, padding: '3px 10px', fontSize: 13 }}>{t(REPLY_KEY[n.reply])}</span>
+                  : n.from === user.uid && <span className="faint" style={{ fontSize: 13 }}>{t('waitingReply')}</span>}
+              </div>
               <span className="faint">{new Date(n.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
             </div>
           ))}
@@ -146,7 +153,7 @@ export function FamilyPage() {
             <h2>{t('nudge')} · {nudgeTo.name}</h2>
             {NUDGES.map((n) => (
               <button key={n} className="option" onClick={async () => {
-                await store.sendNudge(fam.id, { from: user.uid, fromName: user.name, to: nudgeTo.uid, text: n })
+                await store.sendNudge(fam.id, { from: user.uid, fromName: user.name, to: nudgeTo.uid, toName: nudgeTo.name, text: n })
                 setNudgeTo(null); toast(t('nudgeSent'))
               }}>{n}</button>
             ))}
@@ -181,6 +188,70 @@ function LockControls({ child, fam, me, lock, done }: { child: Profile; fam: Fam
       {lock && lock.until > Date.now() && <button className="btn" onClick={async () => { await store.setLock(fam.id, { childUid: child.uid, clear: true }); done() }}>{t('unlock')}</button>}
       <p className="faint">Android: locks the child’s phone with a full-screen timer (calls still work). iPhone, computers and web: shows a full-screen reminder inside Niskaram.</p>
     </div>
+  )
+}
+
+const REPLY_KEY: Record<NudgeReply, TKey> = { going: 'replyGoing', done: 'replyDone', later: 'replyLater' }
+const readSet = (k: string) => { try { return new Set<string>(JSON.parse(localStorage.getItem(k) || '[]')) } catch { return new Set<string>() } }
+const saveSet = (k: string, s: Set<string>) => { try { localStorage.setItem(k, JSON.stringify([...s].slice(-200))) } catch { /* ignore */ } }
+
+/**
+ * Runs on every device. Pops up reminders sent to *this* user so they can answer them
+ * (going now / already prayed / in a little while), and tells the sender when an answer comes back.
+ */
+export function NudgeInbox() {
+  const { user } = useApp()
+  const t = useT()
+  const [nudges, setNudges] = useState<Nudge[]>([])
+  const [hidden, setHidden] = useState(() => readSet('nk.nudgeHidden'))
+  useEffect(() => {
+    if (!user?.familyId) return
+    return store.watchNudges(user.familyId, setNudges)
+  }, [user?.familyId])
+
+  // Sender side: a toast when someone answers your reminder.
+  useEffect(() => {
+    if (!user) return
+    const seen = readSet('nk.seenReplies')
+    const fresh = nudges.filter((n) => n.from === user.uid && n.reply && !seen.has(n.id))
+    if (!fresh.length) return
+    const first = !localStorage.getItem('nk.seenReplies')
+    fresh.forEach((n) => seen.add(n.id))
+    saveSet('nk.seenReplies', seen)
+    if (first) return // don't replay old answers the first time this device loads them
+    const n = fresh[0]
+    toast(`${n.toName || ''}: ${t(REPLY_KEY[n.reply!])}`)
+    navigator.vibrate?.([20, 40, 20])
+  }, [nudges, user?.uid]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!user?.familyId) return null
+  const sixHours = 6 * 3600000
+  const open = nudges.find((n) => n.to === user.uid && !n.reply && !hidden.has(n.id) && Date.now() - n.at < sixHours)
+  if (!open) return null
+
+  const answer = async (r: NudgeReply) => {
+    try { await store.replyNudge(user.familyId!, open.id, r) } catch { /* rules not deployed yet: still hide it here */ }
+    const next = new Set(hidden).add(open.id); saveSet('nk.nudgeHidden', next); setHidden(next)
+    toast(r === 'going' ? t('goPray') : t('jazak'))
+  }
+  const close = () => { const next = new Set(hidden).add(open.id); saveSet('nk.nudgeHidden', next); setHidden(next) }
+
+  return createPortal(
+    <div className="pc-wrap" onClick={close}>
+      <div className="pc" role="dialog" aria-modal onClick={(e) => e.stopPropagation()}>
+        <button className="pc-x" onClick={close} aria-label="Close">×</button>
+        <div className="pc-icon">💌</div>
+        <p className="faint" style={{ fontWeight: 700 }}>{open.fromName} {t('remindsYou')}</p>
+        <h2 style={{ marginTop: 4 }}>{open.text}</h2>
+        <p className="faint">{new Date(open.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>
+        <div className="stack" style={{ gap: 10, marginTop: 16 }}>
+          {(['going', 'done', 'later'] as NudgeReply[]).map((r, i) => (
+            <button key={r} className={`pc-opt row-opt ${r === 'going' ? 'g1' : r === 'done' ? 'g2' : 'y'}`} style={{ ['--i' as string]: i }} onClick={() => answer(r)}>{t(REPLY_KEY[r])}</button>
+          ))}
+        </div>
+      </div>
+    </div>,
+    document.body,
   )
 }
 

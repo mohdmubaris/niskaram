@@ -8,7 +8,25 @@ import { store } from '../lib/store'
 import { Native, platform } from '../lib/native'
 import { LocationPicker } from './Onboarding'
 
-const AVATARS = ['🌙', '🌿', '⭐', '🌸', '🕌', '🌼', '🍃', '☀️', '🦋', '🐪', '📿', '🌻']
+const DEFAULT_SHARE_URL = 'https://niskaram-78425.web.app'
+
+/** Native share sheet where available (WhatsApp, Messages…), else copy the link, else open WhatsApp. */
+async function shareApp(message: string, copiedMsg: string, url = DEFAULT_SHARE_URL) {
+  url = url || DEFAULT_SHARE_URL
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Niskaram', text: message, url }); return }
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return // person closed the share sheet
+  }
+  try {
+    await navigator.clipboard.writeText(`${message} ${url}`)
+    toast(copiedMsg)
+    return
+  } catch { /* clipboard blocked: fall through */ }
+  window.open(`https://wa.me/?text=${encodeURIComponent(`${message} ${url}`)}`, '_blank', 'noopener')
+}
+
+const AVATARS =['🌙', '🌿', '⭐', '🌸', '🕌', '🌼', '🍃', '☀️', '🦋', '🐪', '📿', '🌻']
 
 export function More() {
   const t = useT()
@@ -42,6 +60,13 @@ export function More() {
         {content.donationUrl
           ? <a className="btn yellow" style={{ marginTop: 14, textDecoration: 'none' }} href={content.donationUrl} target="_blank" rel="noreferrer">🤲 Donate</a>
           : <p className="chip glass" style={{ marginTop: 12 }}>{t('donateSoon')}</p>}
+        <div className="share-box">
+          <h3 style={{ color: '#fff' }}>💚 {t('shareTitle')}</h3>
+          <p style={{ marginTop: 6, opacity: 0.92, fontSize: 14 }}>{t('shareBody')}</p>
+          <button className="btn yellow share-btn" onClick={() => shareApp(t('shareMsg'), t('linkCopied'), content.shareUrl)}>
+            <span className="share-ic">📤</span> {t('shareBtn')}
+          </button>
+        </div>
       </div>
 
       <div className="card">
@@ -62,6 +87,9 @@ export function More() {
         </label>
         <label className="list-item"><Icon.bell /><b className="grow">{t('reminder')}</b>
           <select className="input" style={{ width: 'auto', height: 40 }} value={prefs.reminderMin} onChange={(e) => setPrefs({ reminderMin: Number(e.target.value) })}>{[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m ? `${m} ${t('minutes')}` : 'Off'}</option>)}</select>
+        </label>
+        <label className="list-item"><span style={{ fontSize: 20 }}>🤲</span><div className="grow"><b>{t('checkin')}</b><p className="faint">{t('checkinHint')}</p></div>
+          <select className="input" style={{ width: 'auto', height: 40 }} value={prefs.checkinMin} onChange={(e) => setPrefs({ checkinMin: Number(e.target.value) })}>{[0, 10, 15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>{m ? `${m} ${t('minutes')} ${t('after')}` : t('off')}</option>)}</select>
         </label>
         {platform === 'android' && (
           <button className="list-item" onClick={() => Native.openUsageAccessSettings().catch(() => {})}>

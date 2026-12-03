@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Tasbih } from '../components/Tasbih'
 import { Skeleton } from '../components/ui'
 import { useApp } from '../lib/app'
 import { useT } from '../lib/i18n'
@@ -10,11 +11,8 @@ export function Progress() {
   const t = useT()
   const { user } = useApp()
   const [hist, setHist] = useState<Record<string, DayLog> | null>(null)
-  const [count, setCount] = useState(() => Number(localStorage.getItem('nk.tasbih') || 0))
-  const [target, setTarget] = useState(33)
 
   useEffect(() => { if (user) store.history(user.uid, 30).then(setHist) }, [user?.uid, user?.streak]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { localStorage.setItem('nk.tasbih', String(count)) }, [count])
   if (!user) return null
 
   const days = Array.from({ length: 28 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (27 - i)); return d })
@@ -24,7 +22,6 @@ export function Progress() {
   const onTime = all.reduce((a, d) => a + PRAYERS.filter((p) => d[p] === 'jamaah' || d[p] === 'prayed').length, 0)
   const fasts = all.filter((d) => d.fast).length
   const qada = user.qada || 0
-  const tap = () => { setCount((c) => c + 1); navigator.vibrate?.(count + 1 === target ? 60 : 8) }
 
   return (
     <div className="page stack">
@@ -61,15 +58,7 @@ export function Progress() {
         </div>
       </div>
 
-      <div className="card center">
-        <div className="row between"><h3>{t('tasbih')}</h3>
-          <div className="seg" style={{ width: 170 }}>{[33, 99, 100].map((n) => <button key={n} className={target === n ? 'on' : ''} onClick={() => setTarget(n)}>{n}</button>)}</div>
-        </div>
-        <button className="tasbih-btn" onClick={tap} aria-label={t('tapCount')}>{count}</button>
-        <p className="faint">{t('tapCount')} · {Math.floor(count / target)} × {target}</p>
-        <div className="arabic" style={{ fontSize: 22 }}>{['سُبْحَانَ ٱللَّٰهِ', 'ٱلْحَمْدُ لِلَّٰهِ', 'ٱللَّٰهُ أَكْبَرُ'][Math.floor(count / 33) % 3]}</div>
-        <button className="btn ghost small" onClick={() => setCount(0)}>{t('reset')}</button>
-      </div>
+      <Tasbih />
     </div>
   )
 }

@@ -31,9 +31,14 @@ export interface Nudge {
   from: string
   fromName: string
   to: string
+  toName?: string
   text: string
   at: number
+  /** The receiver's answer: going to pray now, already prayed, or in a little while. */
+  reply?: NudgeReply
+  repliedAt?: number
 }
+export type NudgeReply = 'going' | 'done' | 'later'
 
 export interface LockCommand {
   childUid: string
@@ -63,6 +68,8 @@ export interface Ayah {
 export interface AppContent {
   announcement?: string
   donationUrl?: string
+  /** Link people share to invite family and friends (store page or website). */
+  shareUrl?: string
   extraDuas?: Dua[]
   extraAyahs?: Ayah[]
 }

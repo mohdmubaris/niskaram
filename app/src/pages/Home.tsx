@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Confetti, HomeSkeleton, Icon, PRAYER_EMOJI, Ring, Sheet } from '../components/ui'
+import { PrayerCheck } from '../components/PrayerCheck'
+import { Confetti, HomeSkeleton, Icon, PRAYER_EMOJI, Ring, toast } from '../components/ui'
 import { ayahForToday } from '../data/duas'
 import { useApp } from '../lib/app'
 import { useLang, useT } from '../lib/i18n'
-import { pushWidgetData, schedulePrayerNotifications } from '../lib/native'
+import { cancelCheckin, pushWidgetData, schedulePrayerNotifications } from '../lib/native'
 import { dayKey, fmtCountdown, fmtTime, getTimes, hijriDate, nextPrayer, PRAYERS, type Prayer } from '../lib/prayer'
 import { countDone, store } from '../lib/store'
 import type { DayLog, Status } from '../lib/types'
 import { LocationPicker } from './Onboarding'
 
-const STATUSES: { s: Status; icon: string }[] = [
-  { s: 'jamaah', icon: '🕌' },
-  { s: 'prayed', icon: '✅' },
-  { s: 'late', icon: '⏰' },
-  { s: 'missed', icon: '💭' },
-]
+
+/** Live HH:MM:SS (or MM:SS under an hour) countdown shown on the upcoming prayer only. */
+function fmtClock(ms: number) {
+  const t = Math.max(0, Math.floor(ms / 1000))
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60
+  const mm = String(m).padStart(2, '0'), ss = String(s).padStart(2, '0')
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`
+}
 
 export function useNow(ms = 1000) {
   const [now, setNow] = useState(() => new Date())
@@ -44,10 +47,24 @@ export function Home() {
     prevDone.current = log ? done : prevDone.current
   }, [done, log])
 
+  const logSig = log ? PRAYERS.map((p) => log[p] || '-').join(',') : ''
   useEffect(() => {
-    if (!place) return
-    schedulePrayerNotifications(place, prefs, lang, prefs.reminderMin)
-  }, [place, prefs.method, prefs.madhab, prefs.reminderMin, lang]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!place || log === null) return
+    schedulePrayerNotifications(place, prefs, lang, prefs.reminderMin, prefs.checkinMin, log)
+  }, [place, prefs.method, prefs.madhab, prefs.reminderMin, prefs.checkinMin, lang, logSig]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Have you prayed?" pop-up: the current prayer, once its check-in time has passed, if still unmarked.
+  const [snoozed, setSnoozed] = useState<Record<string, number>>(() => { try { return JSON.parse(localStorage.getItem('nk.asked') || '{}') } catch { return {} } })
+  const snooze = (p: Prayer, until: number) => setSnoozed((cur) => {
+    const next = Object.fromEntries(Object.entries({ ...cur, [`${key}/${p}`]: until }).filter(([k]) => k.startsWith(key)))
+    try { localStorage.setItem('nk.asked', JSON.stringify(next)) } catch { /* ignore */ }
+    return next
+  })
+  const current = times ? [...PRAYERS].reverse().find((p) => times.times[p] <= now) : undefined
+  const askFor = prefs.checkinMin > 0 && times && log && current && !log[current]
+    && now.getTime() >= times.times[current].getTime() + prefs.checkinMin * 60000
+    && now.getTime() >= (snoozed[`${key}/${current}`] || 0)
+    ? current : null
   useEffect(() => { if (place) pushWidgetData(place, prefs, lang, done) }, [place, done, lang]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const ayah = ayahForToday(content.extraAyahs)
@@ -68,7 +85,9 @@ export function Home() {
   const set = async (p: Prayer, s: Status | null) => {
     setPick(null)
     if ('vibrate' in navigator) navigator.vibrate?.(15)
+    if (s) cancelCheckin(p)
     await store.setStatus(user.uid, key, p, s)
+    if (s === 'jamaah' || s === 'prayed') toast(`${t(p)} · ${t(s)} 🤍`)
   }
 
   return (
@@ -115,6 +134,7 @@ export function Home() {
                 <div className="p-name">{t(p)}</div>
                 <div className="p-time">{fmtTime(times.times[p], lang)}{st ? ` · ${t(st)}` : upcoming ? '' : ''}</div>
               </div>
+              {isNext && !st && <div className="p-countdown" aria-live="off"><span className="live-dot" />{fmtClock(np.at.getTime() - now.getTime())}</div>}
               <div className={`status-dot ${st || ''}`}>{st === 'missed' ? <Icon.x /> : st === 'late' ? <Icon.clock /> : st ? <Icon.check /> : null}</div>
             </button>
           )
@@ -131,21 +151,19 @@ export function Home() {
         <p className="muted" style={{ marginTop: 6, textAlign: 'center' }}>{ayah.meaning}</p>
       </div>
 
-      <Sheet open={!!pick} onClose={() => setPick(null)}>
-        {pick && (
-          <div className="stack">
-            <div className="row"><div className="avatar">{PRAYER_EMOJI[pick]}</div><div><h2>{t(pick)}</h2><p className="faint">{fmtTime(times.times[pick], lang)}</p></div></div>
-            <div>
-              {STATUSES.map(({ s, icon }) => (
-                <button key={s} className={`option ${log[pick] === s ? 'sel' : ''}`} onClick={() => set(pick, s)}>
-                  <span style={{ fontSize: 22 }}>{icon}</span>{t(s)}
-                </button>
-              ))}
-              {log[pick] && <button className="option" style={{ color: 'var(--text-3)' }} onClick={() => set(pick, null)}><span style={{ fontSize: 22 }}>↺</span>{t('clear')}</button>}
-            </div>
-          </div>
-        )}
-      </Sheet>
+      {pick ? (
+        <PrayerCheck
+          prayer={pick} time={fmtTime(times.times[pick], lang)} current={log[pick]}
+          onPick={(s) => set(pick, s)} onClose={() => setPick(null)}
+        />
+      ) : askFor ? (
+        <PrayerCheck
+          ask prayer={askFor} time={fmtTime(times.times[askFor], lang)}
+          onPick={(s) => set(askFor, s)}
+          onNotYet={() => { snooze(askFor, Date.now() + 10 * 60000); toast(t('goPray')) }}
+          onClose={() => snooze(askFor, Number.MAX_SAFE_INTEGER)}
+        />
+      ) : null}
       <Confetti run={party} />
     </div>
   )

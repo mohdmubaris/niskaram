@@ -25,6 +25,11 @@ service cloud.firestore {
         allow read: if signedIn() && (request.auth.uid == uid || sameFamily(uid) || isAdmin());
         allow write: if signedIn() && request.auth.uid == uid;
       }
+
+      // Push-notification device tokens: private to the user (the Cloud Function reads them as admin).
+      match /devices/{token} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
     }
 
     match /familyCodes/{code} {
@@ -48,6 +53,10 @@ service cloud.firestore {
       match /nudges/{id} {
         allow read: if inFamily(fid);
         allow create: if inFamily(fid) && request.resource.data.from == request.auth.uid;
+        // The person reminded can answer it (reply + time only).
+        allow update: if inFamily(fid) && resource.data.to == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply', 'repliedAt'])
+          && request.resource.data.reply in ['going', 'done', 'later'];
       }
       // Screen-time locks: only non-child family members may set them.
       match /locks/{childUid} {
