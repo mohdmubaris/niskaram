@@ -54,10 +54,10 @@ const errText = (e: unknown) => {
   return ERR[code] || `Something went wrong. Please try again.${code?.startsWith('auth/') ? ` (${code.slice(5)})` : ''}`
 }
 
-export function AuthPage() {
+export function AuthPage({ initial = 'signup' }: { initial?: 'signin' | 'signup' } = {}) {
   const t = useT()
   const { lang, setLang } = useLang()
-  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signup')
+  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>(initial)
   const [name, setName] = useState('')
   const [email, setEmail] = useState(localStorage.getItem('nk.lastEmail') || '')
   const [pw, setPw] = useState('')
@@ -86,6 +86,7 @@ export function AuthPage() {
 
   return (
     <div className="main page" style={{ paddingBottom: 40 }}>
+      {!isNative && <a href="#/" className="link-btn" style={{ display: 'inline-block', margin: '0 0 12px' }}>← Back to home</a>}
       <div className="row between" style={{ marginBottom: 18 }}>
         <div className="row" style={{ gap: 10 }}>
           <Star size={34} className="star-spin" />

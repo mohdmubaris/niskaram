@@ -1,10 +1,11 @@
 import { Component, useEffect, useState, type ReactNode } from 'react'
-import { HashRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { HashRouter, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { Landing } from './pages/Landing'
 import { RewardsHost } from './components/Rewards'
 import { Icon, Star, ToastHost } from './components/ui'
 import { AppProvider, useApp } from './lib/app'
 import { useT } from './lib/i18n'
-import { store } from './lib/store'
+import { isNative, store } from './lib/store'
 import { Admin } from './pages/Admin'
 import { AuthPage, Splash } from './pages/Auth'
 import { Duas } from './pages/Duas'
@@ -51,7 +52,10 @@ function Shell() {
 
   let body
   if (!authReady && !forceGo) body = null
-  else if (!user) body = <AuthPage />
+  // Website visitors who aren't signed in see the homepage first; the installed apps go straight to sign-in.
+  else if (!user) body = !isNative &&pathname !== '/signin' && pathname !== '/signup' && pathname !== '/admin'
+    ? <Landing />
+    : <AuthPage key={pathname} initial={pathname === '/signin' || pathname === '/admin' ? 'signin' : 'signup'} />
   else if (user.disabled) body = (
     <div className="main page stack center" style={{ paddingTop: 80 }}>
       <h1>Account paused</h1><p className="muted">Please contact support if you think this is a mistake.</p>
@@ -70,6 +74,9 @@ function Shell() {
           <Route path="/family" element={<FamilyPage />} />
           <Route path="/more" element={<More />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/signin" element={<Navigate to="/" replace />} />
+          <Route path="/signup" element={<Navigate to="/" replace />} />
+          <Route path="/welcome" element={<Navigate to="/" replace />} />
         </Routes>
         <DuasShortcut />
       </main>
