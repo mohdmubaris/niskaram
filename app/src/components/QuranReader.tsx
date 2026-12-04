@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import '@fontsource/amiri-quran/arabic-400.css'
 import { haptic } from '../lib/haptics'
+import { RECITERS, useRecitation } from './QuranAudio'
 
 /**
  * The Qur'an with colour-coded tajweed (Uthmani script). Text and tajweed marks come from
@@ -132,6 +133,9 @@ function Mushaf({ start, focus, chapters, onBack }: { start: number; focus: numb
   const [enter, setEnter] = useState<'' | 'from-left' | 'from-right'>('')
   const top = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; horiz: boolean | null } | null>(null)
+  const moved = useRef(false)
+  const counts = useMemo(() => { const a: number[] = [0]; chapters.forEach((c) => { a[c.id] = c.verses_count }); return a }, [chapters])
+  const rec = useRecitation(counts)
 
   useEffect(() => {
     let live = true
@@ -172,6 +176,26 @@ function Mushaf({ start, focus, chapters, onBack }: { start: number; focus: numb
   const lastV = parsed[parsed.length - 1]
   const chapter = chapters.find((c) => c.id === (lastV?.surah ?? chapters.find((x) => x.pages[0] <= page && page <= x.pages[1])?.id))
 
+  // Recitation: follow the ayah being read, and turn the page when it moves on to the next one.
+  useEffect(() => {
+    const k = rec.current
+    if (!k || !parsed.length) return
+    if (parsed.some((v) => v.key === k)) {
+      document.querySelector(`[data-key="${k}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      return
+    }
+    const [s, a] = k.split(':').map(Number)
+    const after = (x: { surah: number; ayah: number }) => s > x.surah || (s === x.surah && a > x.ayah)
+    if (after(parsed[parsed.length - 1]) && page < PAGES) { setEnter('from-left'); setPage(page + 1) }
+  }, [rec.current, parsed]) // eslint-disable-line react-hooks/exhaustive-deps
+  const playingName = rec.current ? chapters.find((c) => c.id === Number(rec.current!.split(':')[0]))?.name_simple : ''
+  const togglePlay = () => {
+    haptic.tick()
+    if (rec.playing) rec.pause()
+    else if (rec.current) rec.resume()
+    else if (parsed[0]) rec.play(parsed[0].key)
+  }
+
   return (
     <div className="stack" ref={top}>
       <div className="qr-bar">
@@ -200,12 +224,12 @@ function Mushaf({ start, focus, chapters, onBack }: { start: number; focus: numb
         className={`card qr-page ${plain ? 'plain' : ''} ${enter} ${dx ? 'dragging' : ''}`}
         dir="rtl" lang="ar"
         style={{ fontSize: size, transform: dx ? `translateX(${dx}px) rotate(${dx / 60}deg)` : undefined, opacity: dx ? 1 - Math.min(0.35, Math.abs(dx) / 600) : undefined }}
-        onPointerDown={(e) => { if (e.pointerType !== 'mouse' || e.button === 0) drag.current = { x: e.clientX, y: e.clientY, horiz: null } }}
+        onPointerDown={(e) => { moved.current = false; if (e.pointerType !== 'mouse' || e.button === 0) drag.current = { x: e.clientX, y: e.clientY, horiz: null } }}
         onPointerMove={(e) => {
           const d = drag.current
           if (!d) return
           const mx = e.clientX - d.x, my = e.clientY - d.y
-          if (d.horiz === null && (Math.abs(mx) > 10 || Math.abs(my) > 10)) d.horiz = Math.abs(mx) > Math.abs(my) * 1.3
+          if (d.horiz === null && (Math.abs(mx) > 10 || Math.abs(my) > 10)) { d.horiz = Math.abs(mx) > Math.abs(my) * 1.3; moved.current = true }
           if (d.horiz) setDx(mx)
         }}
         onPointerUp={() => {
@@ -223,7 +247,8 @@ function Mushaf({ start, focus, chapters, onBack }: { start: number; focus: numb
           {parsed.map((v) => {
             const c = v.ayah === 1 ? chapters.find((x) => x.id === v.surah) : null
             return (
-              <span key={v.key} className="qr-ayah">
+              <span key={v.key} data-key={v.key} className={`qr-ayah ${rec.current === v.key ? 'playing' : ''}`}
+                onClick={() => { if (moved.current) return; haptic.tick(); rec.play(v.key) }}>
                 {c && (
                   <span className="qr-surah-start" data-surah-start={c.id}>
                     <span className="qr-head"><span>{c.name_arabic}</span></span>
@@ -246,7 +271,34 @@ function Mushaf({ start, focus, chapters, onBack }: { start: number; focus: numb
         <button className="btn ghost" disabled={page >= PAGES} onClick={next}>‹ Next page</button>
         <button className="btn ghost" disabled={page <= 1} onClick={prev}>Previous ›</button>
       </div>
-      <p className="faint center" style={{ fontSize: 12 }}>Swipe right for the next page, left to go back</p>
+      <p className="faint center" style={{ fontSize: 12 }}>Swipe right for the next page, left to go back · tap any ayah to hear it</p>
+
+      {/* Recitation player: streams each ayah when it plays; save a surah only if you want it offline */}
+      <div className={`qr-player ${rec.current ? 'active' : ''}`}>
+        <button className={`qr-play ${rec.loading ? 'busy' : ''}`} onClick={togglePlay} aria-label={rec.playing ? 'Pause' : 'Play'}>
+          {rec.playing ? <svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2" /><rect x="14" y="5" width="4" height="14" rx="1.2" /></svg>
+            : <svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>}
+        </button>
+        <div className="grow" style={{ minWidth: 0 }}>
+          <b className="qr-now">{rec.current ? `${playingName} · Ayah ${rec.current.split(':')[1]}` : 'Listen to this page'}</b>
+          <select className="qr-reciter" value={rec.reciter} onChange={(e) => { haptic.tick(); rec.setReciter(e.target.value) }} aria-label="Reciter">
+            {RECITERS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+          </select><span className="qr-caret" aria-hidden>▾</span>
+        </div>
+        {rec.current && <button className="icon-btn sm" onClick={() => { haptic.tick(); rec.stop() }} aria-label="Stop">■</button>}
+        {rec.canSave && chapter && (
+          rec.saving
+            ? <button className="qr-save busy" onClick={rec.cancelSaving} aria-label="Cancel download">
+                <i style={{ ['--p' as string]: `${Math.round((rec.saving.done / Math.max(1, rec.saving.total)) * 100)}%` }} />
+                <span>{Math.round((rec.saving.done / Math.max(1, rec.saving.total)) * 100)}%</span>
+              </button>
+            : rec.isSaved(chapter.id)
+              ? <button className="qr-save done" onClick={() => { haptic.tick(); rec.removeSurah(chapter.id) }} title={`${chapter.name_simple} is saved offline. Tap to remove.`} aria-label="Saved offline, tap to remove">✓</button>
+              : <button className="qr-save" onClick={() => { haptic.tick(); rec.saveSurah(chapter.id) }} title={`Save ${chapter.name_simple} for offline listening`} aria-label={`Save ${chapter.name_simple} offline`}>
+                  <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+                </button>
+        )}
+      </div>
     </div>
   )
 }
