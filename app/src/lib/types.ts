@@ -57,6 +57,8 @@ export interface Profile {
   relation?: string
   /** optional profile picture: a small square JPEG data URL (empty = use the emoji avatar) */
   photo?: string
+  /** asked once at the start; sisters can turn on the private period tracker */
+  gender?: 'male' | 'female'
 }
 
 export interface Family {

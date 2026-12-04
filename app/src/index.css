@@ -1327,3 +1327,57 @@ button.adm-kpi:hover { transform: translateY(-2px); border-color: rgba(var(--acc
 .adm-narrow { max-width: 640px; }
 .input.bad { border-color: #c2453d; box-shadow: 0 0 0 3px rgba(194, 69, 61, 0.15); }
 .donation-editor { background: linear-gradient(160deg, var(--surface), var(--accent-100)); }
+
+/* ---------- Welcome slides & gender step ---------- */
+.ws { min-height: 100svh; display: flex; flex-direction: column; padding: calc(var(--safe-top) + 18px) 22px calc(var(--safe-bottom) + 22px); max-width: 560px; margin: 0 auto; }
+.ws-top { display: flex; align-items: center; justify-content: space-between; }
+.ws-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; }
+.ws-brand svg { color: var(--accent-strong); animation: spin 20s linear infinite; }
+.ws-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; animation: wsIn 0.6s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+@keyframes wsIn { from { opacity: 0; transform: translateX(40px); } }
+.ws-stage h1 { font-size: clamp(26px, 7vw, 34px); letter-spacing: -0.02em; margin-top: 18px; }
+.ws-stage p { color: var(--text-2); font-size: 16px; line-height: 1.55; max-width: 420px; }
+.ws-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ws-dots { display: flex; gap: 6px; }
+.ws-dots button { width: 8px; height: 8px; border-radius: 8px; background: var(--border); transition: all 0.3s; }
+.ws-dots button.on { width: 26px; background: var(--accent-strong); }
+.ws-next { min-width: 140px; height: 50px; border-radius: 16px; font-size: 16px; }
+.ws-art { position: relative; width: 280px; height: 250px; display: grid; place-items: center; }
+.ws-art::before { content: ''; position: absolute; inset: 20px; border-radius: 50%; background: radial-gradient(circle, rgba(var(--accent-rgb), 0.28), transparent 70%); animation: glowPulse 4s ease-in-out infinite; }
+@keyframes glowPulse { 50% { transform: scale(1.08); opacity: 0.7; } }
+.ws-card { position: relative; width: 200px; padding: 16px; border-radius: 22px; background: var(--hero); color: #fff; text-align: start; box-shadow: var(--shadow-lg); animation: phoneFloat 5s ease-in-out infinite; }
+.ws-card small { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; opacity: 0.85; }
+.ws-card b { display: block; font-size: 26px; margin: 4px 0 8px; }
+.ws-cd { display: flex; gap: 5px; }
+.ws-cd span { padding: 4px 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.18); font-weight: 800; font-size: 13px; }
+.ws-bubble { position: absolute; padding: 8px 12px; border-radius: 14px; font-size: 12.5px; font-weight: 700; white-space: nowrap; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); animation: floatTag 5s ease-in-out infinite; }
+.ws-bubble.b1 { left: -6px; top: 18px; }
+.ws-bubble.b2 { right: -6px; bottom: 30px; animation-delay: -1.7s; }
+.ws-bubble.b3 { left: 6px; bottom: 6px; animation-delay: -3.3s; }
+.ws-a2 { grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 20px; }
+.ws-person { position: relative; width: 78px; height: 78px; border-radius: 24px; display: grid; place-items: center; font-size: 40px; background: var(--surface); box-shadow: var(--shadow); animation: floatTag 5s ease-in-out infinite; animation-delay: calc(var(--i) * -1.2s); }
+.ws-person i { position: absolute; right: -6px; bottom: -6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 900; color: #fff; background: var(--green-500); }
+.ws-tree { position: absolute; font-size: 46px; bottom: -14px; animation: pop 0.8s 0.4s both; }
+.ws-shield { font-size: 90px; animation: floatTag 4s ease-in-out infinite; }
+.ws-chip { position: absolute; padding: 8px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); animation: rise 0.6s both, floatTag 6s ease-in-out infinite; }
+.ws-chip.c1 { top: 10px; left: 0; animation-delay: 0.1s, 0s; }
+.ws-chip.c2 { top: 50%; right: -10px; animation-delay: 0.25s, -2s; }
+.ws-chip.c3 { bottom: 6px; left: 14px; animation-delay: 0.4s, -4s; }
+.ws-ring { width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; align-content: center; background: var(--hero); color: #fff; box-shadow: 0 0 0 10px rgba(var(--accent-rgb), 0.25), var(--shadow-lg); animation: breathe 3s ease-in-out infinite; }
+.ws-ring b { font-size: 44px; line-height: 1; }
+.ws-ring small { font-weight: 700; opacity: 0.9; }
+.ws-star { color: var(--accent-strong); animation: spin 18s linear infinite; }
+.gender .g-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 380px; margin-top: 12px; }
+.g-pick button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px 10px; border-radius: 22px; background: var(--surface); border: 2px solid var(--border); transition: all 0.25s; }
+.g-pick button span { font-size: 46px; transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.g-pick button b { font-size: 18px; }
+.g-pick button small { color: var(--text-3); font-weight: 700; }
+.g-pick button.on { border-color: var(--accent-strong); background: var(--accent-100); }
+.g-pick button.on span { transform: scale(1.12); }
+.g-note { margin-top: 8px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, #e58fb0 12%, var(--surface)); border: 1px solid rgba(229, 143, 176, 0.35); font-size: 13.5px !important; color: var(--text) !important; animation: rise 0.4s both; }
+
+/* ---------- Period tracker ---------- */
+.period { background: linear-gradient(150deg, var(--surface), color-mix(in srgb, #e58fb0 10%, var(--surface))); }
+.period.on { border-color: rgba(229, 143, 176, 0.45); }
+.period-ghusl { margin-top: 8px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, #e58fb0 14%, var(--surface)); font-size: 13px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .ws *, .ws-art::before { animation: none !important; } }

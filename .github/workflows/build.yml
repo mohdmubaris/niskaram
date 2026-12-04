@@ -1,4 +1,4 @@
-name: Build test apps
+﻿name: Build test apps
 
 on:
   push:

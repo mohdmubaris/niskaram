@@ -533,13 +533,14 @@ export function ChildGuard() {
   const windows = useMemo(() => (place && ctl?.prayerLock ? prayerWindows(place, prefs, ctl.graceMin || 20) : []), [place, prefs.method, prefs.madhab, ctl?.prayerLock, ctl?.graceMin, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const done = PRAYERS.filter((p) => log[p] && log[p] !== 'missed').map((p) => `${today}:${p}`)
   const nowMs = now.getTime()
-  const openWindow = windows.find((w) => nowMs >= w.start && nowMs < w.end && !done.includes(w.key))
+  // Excused days (illness, travel, or a sister's private period) never trigger the prayer lock.
+  const openWindow = log.excused ? undefined : windows.find((w) => nowMs >= w.start && nowMs < w.end && !done.includes(w.key))
   const manual = (ctl?.manualUntil || 0) > nowMs
   const unlocked = (ctl?.unlockUntil || 0) > nowMs
   const active = !!ctl && !unlocked && (manual || !!openWindow)
 
   // Push rules to the Android service so locking keeps working when the app is closed.
-  const rulesKey = JSON.stringify([ctl?.blocked, ctl?.manualUntil, ctl?.unlockUntil, ctl?.prayerLock, ctl?.reason, windows.length, done.join()])
+  const rulesKey = JSON.stringify([ctl?.blocked, ctl?.manualUntil, ctl?.unlockUntil, ctl?.prayerLock, ctl?.reason, windows.length, done.join(), !!log.excused])
   useEffect(() => {
     if (!isChild || platform !== 'android' || !ctl) return
     const rules: LockRules = {
@@ -547,7 +548,7 @@ export function ChildGuard() {
       blocked: ctl.blocked || [],
       manualUntil: ctl.manualUntil || 0,
       unlockUntil: ctl.unlockUntil || 0,
-      windows: windows.map(({ start, end, key }) => ({ start, end, key })),
+      windows: log.excused ? [] : windows.map(({ start, end, key }) => ({ start, end, key })),
       done,
       reason: (ctl.manualUntil || 0) > Date.now() ? (ctl.reason || t('lockReasonBreak')) : t('lockReasonSalah'),
     }

@@ -1,6 +1,7 @@
 import { Component, useEffect, useState, type ReactNode } from 'react'
 import { HashRouter, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { Landing } from './pages/Landing'
+import { GenderStep, WelcomeSlides } from './components/Welcome'
 import { RewardsHost } from './components/Rewards'
 import { Icon, Star, ToastHost } from './components/ui'
 import { AppProvider, useApp } from './lib/app'
@@ -50,8 +51,12 @@ function Shell() {
   const leaving = (!minSplash && authReady) || forceGo
   useEffect(() => { if (leaving) { const id = setTimeout(() => setSplashGone(true), 700); return () => clearTimeout(id) } }, [leaving])
 
+  const [introSeen, setIntroSeen] = useState(() => !!localStorage.getItem('nk.introSeen'))
+
   let body
   if (!authReady && !forceGo) body = null
+  // First launch of the installed app: welcome slides before sign-in.
+  else if (!user && isNative && !introSeen) body = <WelcomeSlides onDone={() => { localStorage.setItem('nk.introSeen', '1'); setIntroSeen(true) }} />
   // Website visitors who aren't signed in see the homepage first; the installed apps go straight to sign-in.
   else if (!user) body = !isNative &&pathname !== '/signin' && pathname !== '/signup' && pathname !== '/manage'
     ? <Landing />
@@ -63,6 +68,8 @@ function Shell() {
     </div>
   )
   else if (!prefs.onboarded) body = <Onboarding />
+  // People who joined before this question existed are asked once.
+  else if (!user.gender) body = <GenderStep onPick={(g) => store.updateProfile(user.uid, { gender: g })} />
   else body = (
     <div className="app">
       <main className={`main ${pathname.startsWith('/manage') ? 'main-wide' : ''}`}>

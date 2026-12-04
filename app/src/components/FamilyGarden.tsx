@@ -28,15 +28,14 @@ export function FamilyGarden({ members }: { members: Profile[] }) {
     let prayed = 0, possible = 0, fajr = 0, perfect = 0
     for (const m of members) {
       const d = logs[m.uid] || {}
-      if (d.excused) continue
+      // Excused days are deliberately NOT treated differently here, so nothing hints at a reason (privacy).
       possible += 5
       const n = PRAYERS.filter((p) => d[p] && d[p] !== 'missed').length
       prayed += n
       if (d.fajr && d.fajr !== 'missed') fajr++
       if (n === 5) perfect++
     }
-    const counted = members.filter((m) => !logs[m.uid]?.excused).length
-    return { prayed, possible, fajrAll: counted > 0 && fajr === counted, perfect }
+    return { prayed, possible, fajrAll: members.length > 0 && fajr === members.length, perfect }
   }, [logs, members])
 
   if (members.length < 2) return null

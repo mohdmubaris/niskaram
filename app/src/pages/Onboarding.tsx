@@ -4,6 +4,8 @@ import { useApp } from '../lib/app'
 import { useT } from '../lib/i18n'
 import { detectPlace, searchCity, type CityResult } from '../lib/location'
 import { Native, platform, requestNotifications } from '../lib/native'
+import { store } from '../lib/store'
+import { GenderStep, WelcomeSlides } from '../components/Welcome'
 
 export function LocationPicker({ onDone }: { onDone?: () => void }) {
   const t = useT()
@@ -42,11 +44,17 @@ export function LocationPicker({ onDone }: { onDone?: () => void }) {
 
 export function Onboarding() {
   const t = useT()
-  const { setPrefs, place } = useApp()
+  const { setPrefs, place, user } = useApp()
+  // First time: welcome slides, then "brother or sister?", then location and notifications.
+  const [intro, setIntro] = useState(() => !localStorage.getItem('nk.introSeen'))
+  const [askGender, setAskGender] = useState(() => !user?.gender)
   const steps = ['location', 'notifications', ...(platform === 'android' ? ['usage'] : [])] as const
   const [i, setI] = useState(0)
   const step = steps[i]
   const next = () => (i + 1 < steps.length ? setI(i + 1) : setPrefs({ onboarded: true }))
+
+  if (intro) return <WelcomeSlides onDone={() => { localStorage.setItem('nk.introSeen', '1'); setIntro(false) }} />
+  if (askGender && user) return <GenderStep onPick={async (g) => { await store.updateProfile(user.uid, { gender: g }); setAskGender(false) }} />
 
   const art = step === 'location' ? '🕋' : step === 'notifications' ? '🔔' : '👨‍👩‍👧'
   return (

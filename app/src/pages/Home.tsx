@@ -16,6 +16,7 @@ import { PrayerLogCard } from '../components/PrayerLogCard'
 import { AdhkarFlow } from '../components/AdhkarFlow'
 import { DailyHabits, ExcuseCard, JumuahCard, QadaTick, SunnahFastCard, WeeklyRecap } from '../components/TodayExtras'
 import { AFTER_SALAH } from '../data/adhkar'
+import { PeriodCard, usePeriodExcuse } from '../components/PeriodTracker'
 import { Announcement } from '../components/AdminPanels'
 
 
@@ -96,10 +97,13 @@ export function Home() {
     prevDone.current = log ? done : prevDone.current
   }, [done, log])
 
+  // Private period tracker: on those days the day is excused and prayer reminders pause.
+  const period = usePeriodExcuse(user, log, key)
+  const pauseReminders = period.active || !!log?.excused
   useEffect(() => {
     if (!place) return
-    scheduleNotifications(place, prefs, lang, { beforeMin: prefs.reminderMin, checkAfterMin: prefs.checkAfterMin, logged: log || undefined, shukrOn: prefs.shukrOn, shukrTime: prefs.shukrTime, morningOn: prefs.morningOn })
-  }, [place, prefs.method, prefs.madhab, prefs.reminderMin, prefs.checkAfterMin, prefs.shukrOn, prefs.shukrTime, prefs.morningOn, lang, log === null]) // eslint-disable-line react-hooks/exhaustive-deps
+    scheduleNotifications(place, prefs, lang, { beforeMin: pauseReminders ? 0 : prefs.reminderMin, checkAfterMin: pauseReminders ? 0 : prefs.checkAfterMin, logged: log || undefined, shukrOn: prefs.shukrOn, shukrTime: prefs.shukrTime, morningOn: prefs.morningOn })
+  }, [place, prefs.method, prefs.madhab, prefs.reminderMin, prefs.checkAfterMin, prefs.shukrOn, prefs.shukrTime, prefs.morningOn, lang, log === null, pauseReminders]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (place && log) pushWidgetData(place, prefs, lang, log, weather) }, [place, done, lang, weather]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const ayah = ayahForToday(content.extraAyahs)
@@ -198,7 +202,8 @@ export function Home() {
       </div>
       <JumuahCard user={user} dayKeyStr={key} log={log} times={times} now={now} />
       <SunnahFastCard user={user} times={times} now={now} />
-      <ExcuseCard user={user} dayKeyStr={key} log={log} />
+      <PeriodCard user={user} dayKeyStr={key} />
+      {!period.active && <ExcuseCard user={user} dayKeyStr={key} log={log} />}
       </div>
 
       {/* On computers and tablets this column sits beside the prayers; on phones it simply follows them. */}

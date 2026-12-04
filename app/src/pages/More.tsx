@@ -9,6 +9,7 @@ import { store } from '../lib/store'
 import { requestNotifications } from '../lib/native'
 import { play } from '../lib/sfx'
 import { Av, photoFromFile } from '../components/Avatar'
+import { PeriodSettings } from '../components/PeriodTracker'
 import { LocationPicker } from './Onboarding'
 
 const AVATARS = ['🌙', '🌿', '⭐', '🌸', '🕌', '🌼', '🍃', '☀️', '🦋', '🐪', '📿', '🌻']
@@ -112,6 +113,13 @@ export function More() {
           <div className="grow"><b>Adhkar after each prayer</b><p className="faint">After you mark a prayer, offer the 2-minute sunnah adhkar</p></div>
           <input type="checkbox" className="switch" checked={user.afterSalahFlow !== false} onChange={(e) => store.updateProfile(user.uid, { afterSalahFlow: e.target.checked })} />
         </label>
+        <div className="list-item"><span>🤝</span><b className="grow">I am a</b>
+          <div className="seg" style={{ width: 200 }}>
+            <button className={user.gender === 'male' ? 'on' : ''} onClick={() => store.updateProfile(user.uid, { gender: 'male' })}>Brother</button>
+            <button className={user.gender === 'female' ? 'on' : ''} onClick={() => store.updateProfile(user.uid, { gender: 'female' })}>Sister</button>
+          </div>
+        </div>
+        <PeriodSettings user={user} />
       </div>
 
       <div className="card">
