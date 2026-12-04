@@ -6,6 +6,8 @@ import { store } from './store'
 import type { AppContent, Profile } from './types'
 
 type Theme = 'system' | 'light' | 'dark'
+/** Overall look: classic (green, the default), black (true black) or golden */
+export type Skin = 'classic' | 'black' | 'golden'
 export type Accent = 'pastel' | 'mint' | 'pearl' | 'gold' | 'sky' | 'teal' | 'lavender' | 'rose' | 'coral' | 'sand'
 export const ACCENTS: { id: Accent; color: string; label: string }[] = [
   { id: 'pastel', color: '#ffe98f', label: 'Pastel yellow' },
@@ -22,6 +24,7 @@ export const ACCENTS: { id: Accent; color: string; label: string }[] = [
 interface Prefs extends PrayerSettings {
   lang: Lang
   theme: Theme
+  skin: Skin
   accent: Accent
   /** true once the person picked an accent themselves */
   accentPicked?: boolean
@@ -44,6 +47,7 @@ interface Prefs extends PrayerSettings {
 const DEFAULT_PREFS: Prefs = {
   lang: (navigator.language || 'en').startsWith('ar') ? 'ar' : (navigator.language || '').startsWith('ml') ? 'ml' : 'en',
   theme: 'system',
+  skin: 'classic',
   accent: 'pastel',
   soundFx: false,
   shukrOn: true,
@@ -105,15 +109,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     root.lang = prefs.lang
     root.dir = prefs.lang === 'ar' ? 'rtl' : 'ltr'
     root.dataset.accent = prefs.accent
+    const skin = prefs.skin || 'classic'
+    if (skin === 'classic') delete root.dataset.skin; else root.dataset.skin = skin
     const apply = () => {
-      const dark = prefs.theme === 'dark' || (prefs.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+      // The black theme is always dark; classic and golden follow Light / Dark / System.
+      const dark = skin === 'black' || prefs.theme === 'dark' || (prefs.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
       root.dataset.theme = dark ? 'dark' : 'light'
+      const bg = getComputedStyle(root).getPropertyValue('--bg').trim()
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#0f6b45')
     }
     apply()
     const mq = matchMedia('(prefers-color-scheme: dark)')
     mq.addEventListener('change', apply)
     return () => mq.removeEventListener('change', apply)
-  }, [prefs.lang, prefs.theme, prefs.accent])
+  }, [prefs.lang, prefs.theme, prefs.accent, prefs.skin])
 
   const value = useMemo<Ctx>(() => ({
     user, authReady, prefs, place, content, isAdmin,

@@ -28,6 +28,13 @@ async function shareApp(text: string, url?: string) {
   catch { window.open(`https://wa.me/?text=${encodeURIComponent(url ? `${text}\n${url}` : text)}`, '_blank') }
 }
 
+
+const SKINS: { id: 'classic' | 'black' | 'golden'; label: string; bg: string; hero: string; card: string }[] = [
+  { id: 'classic', label: '🌿 Classic', bg: '#f3f8f5', hero: 'linear-gradient(140deg, #063d27, #22a56c)', card: '#ffffff' },
+  { id: 'black', label: '🖤 Black', bg: '#000000', hero: 'linear-gradient(140deg, #000, #2a2a2a)', card: '#141414' },
+  { id: 'golden', label: '✨ Golden', bg: '#fbf6ea', hero: 'linear-gradient(140deg, #5a3d08, #d4a537)', card: '#fffdf7' },
+]
+
 export function More() {
   const t = useT()
   const { lang, setLang } = useLang()
@@ -87,6 +94,27 @@ export function More() {
       </div>
 
       <div className="card">
+        <h3>Appearance</h3>
+        <p className="faint" style={{ fontSize: 13, marginTop: 2 }}>Choose how SalahMate looks. Classic stays the default.</p>
+        <div className="skin-grid">
+          {SKINS.map((k) => (
+            <button key={k.id} className={`skin-tile ${(prefs.skin || 'classic') === k.id ? 'on' : ''}`} onClick={() => setPrefs({ skin: k.id })} aria-pressed={(prefs.skin || 'classic') === k.id}>
+              <span className="skin-prev" style={{ background: k.bg }}><i style={{ background: k.hero }} /><b style={{ background: k.card }} /><b style={{ background: k.card }} /></span>
+              <span className="skin-name">{k.label}{k.id === 'classic' && <small> · default</small>}</span>
+            </button>
+          ))}
+        </div>
+        <div className="list-item" style={{ opacity: prefs.skin === 'black' ? 0.5 : 1 }}><span>🌗</span><div className="grow"><b>Mode</b>{prefs.skin === 'black' && <p className="faint">Black is always dark</p>}</div>
+          <div className="seg" style={{ width: 200 }}>{(['system', 'light', 'dark'] as const).map((m) => <button key={m} className={prefs.theme === m ? 'on' : ''} onClick={() => setPrefs({ theme: m })}>{t(m)}</button>)}</div>
+        </div>
+        <div className="list-item"><span>🎨</span><div className="grow"><b>{t('accent')}</b>
+          <div className="swatches" style={{ marginTop: 10 }}>{ACCENTS.map((a) => (
+            <button key={a.id} className={`swatch ${prefs.accent === a.id ? 'on' : ''}`} style={{ background: a.color, color: a.color }} aria-label={a.label} title={a.label} onClick={() => setPrefs({ accent: a.id, accentPicked: true })} />
+          ))}</div></div>
+        </div>
+      </div>
+
+      <div className="card">
         <h3>{t('settings')}</h3>
         <button className="list-item" onClick={() => setLocOpen(true)}>
           <Icon.pin /><div className="grow"><b>{t('location')}</b><p className="faint">{place ? [place.city, place.country].filter(Boolean).join(', ') || `${place.lat.toFixed(2)}, ${place.lng.toFixed(2)}` : '—'}</p></div><span className="flip">›</span>
@@ -102,14 +130,6 @@ export function More() {
             <option value="auto">{t('auto')}</option><option value="shafi">Shafi‘i / Maliki / Hanbali</option><option value="hanafi">Hanafi</option>
           </select>
         </label>
-        <div className="list-item"><span>🌗</span><b className="grow">{t('theme')}</b>
-          <div className="seg" style={{ width: 200 }}>{(['system', 'light', 'dark'] as const).map((m) => <button key={m} className={prefs.theme === m ? 'on' : ''} onClick={() => setPrefs({ theme: m })}>{t(m)}</button>)}</div>
-        </div>
-        <div className="list-item"><span>🎨</span><div className="grow"><b>{t('accent')}</b>
-          <div className="swatches" style={{ marginTop: 10 }}>{ACCENTS.map((a) => (
-            <button key={a.id} className={`swatch ${prefs.accent === a.id ? 'on' : ''}`} style={{ background: a.color, color: a.color }} aria-label={a.label} title={a.label} onClick={() => setPrefs({ accent: a.id, accentPicked: true })} />
-          ))}</div></div>
-        </div>
         <label className="list-item" style={{ cursor: 'pointer' }}><span>🔔</span>
           <div className="grow"><b>Sound effects</b><p className="faint">Soft sounds for tasbih taps, points, badges and reminders</p></div>
           <input type="checkbox" className="switch" checked={prefs.soundFx === true} onChange={(e) => { setPrefs({ soundFx: e.target.checked }); if (e.target.checked) setTimeout(() => play('points'), 50) }} />
