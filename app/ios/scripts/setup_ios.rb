@@ -1,54 +1,74 @@
 # Adds the parts of the iPhone app that `npx cap sync` doesn't manage:
 #  - GoogleService-Info.plist (Firebase: Google sign-in + push)
-#  - App.entitlements (App Group shared with the widget)
-#  - the SalahMateWidget extension (home-screen + lock-screen widgets), embedded in the app
+#  - App.entitlements (App Group shared with the extensions; Family Controls for Screen Time)
+#  - ScreenTimePlugin.swift + Shared/ScreenTimeShared.swift in the app
+#  - extensions, embedded in the app:
+#      SalahMateWidget  - home-screen + lock-screen widgets
+#      SalahMateMonitor - Screen Time: locks/unlocks apps at prayer times while the app is closed
+#      SalahMateShield  - Screen Time: the "Time for salah" screen shown on a locked app
 # Safe to run more than once. Run from app/ios/App:  ruby ../scripts/setup_ios.rb
 require 'xcodeproj'
 
 proj = Xcodeproj::Project.open('App.xcodeproj')
 app = proj.targets.find { |t| t.name == 'App' } or abort('App target not found')
 app_group = proj.main_group.children.find { |g| g.respond_to?(:path) && g.path == 'App' } || proj.main_group.find_subpath('App', true)
+VERSION = app.build_configurations.first.build_settings['MARKETING_VERSION'] || '1.0'
+BUILD = app.build_configurations.first.build_settings['CURRENT_PROJECT_VERSION'] || '1'
+
+def file_in(group, path)
+  group.files.find { |f| f.path == path } || group.new_reference(path)
+end
 
 unless app_group.files.any? { |f| f.path == 'GoogleService-Info.plist' }
-  ref = app_group.new_reference('GoogleService-Info.plist')
-  app.resources_build_phase.add_file_reference(ref)
+  app.resources_build_phase.add_file_reference(app_group.new_reference('GoogleService-Info.plist'))
   puts 'Added GoogleService-Info.plist'
 end
-app_group.new_reference('App.entitlements') unless app_group.files.any? { |f| f.path == 'App.entitlements' }
+file_in(app_group, 'App.entitlements')
 app.build_configurations.each { |c| c.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'App/App.entitlements' }
 
-unless proj.targets.any? { |t| t.name == 'SalahMateWidget' }
-  version = app.build_configurations.first.build_settings['MARKETING_VERSION'] || '1.0'
-  build = app.build_configurations.first.build_settings['CURRENT_PROJECT_VERSION'] || '1'
-  w = proj.new_target(:app_extension, 'SalahMateWidget', :ios, '16.0')
-  group = proj.main_group.new_group('SalahMateWidget', 'SalahMateWidget')
-  w.add_file_references([group.new_reference('SalahMateWidget.swift')])
+# App-side Screen Time code
+plugin_ref = file_in(app_group, 'ScreenTimePlugin.swift')
+app.add_file_references([plugin_ref]) unless app.source_build_phase.files_references.include?(plugin_ref)
+shared_group = proj.main_group.children.find { |g| g.respond_to?(:path) && g.path == 'Shared' } || proj.main_group.new_group('Shared', 'Shared')
+shared_ref = file_in(shared_group, 'ScreenTimeShared.swift')
+app.add_file_references([shared_ref]) unless app.source_build_phase.files_references.include?(shared_ref)
+
+embed = app.copy_files_build_phases.find { |p| p.name == 'Embed Foundation Extensions' } ||
+        app.new_copy_files_build_phase('Embed Foundation Extensions')
+embed.symbol_dst_subfolder_spec = :plug_ins
+
+def add_extension(proj, app, embed, name, bundle_id, sources, frameworks, extra_refs = [])
+  return if proj.targets.any? { |t| t.name == name }
+  t = proj.new_target(:app_extension, name, :ios, '16.0')
+  group = proj.main_group.new_group(name, name)
+  t.add_file_references(sources.map { |s| group.new_reference(s) } + extra_refs)
   group.new_reference('Info.plist')
-  group.new_reference('SalahMateWidget.entitlements')
-  w.build_configurations.each do |c|
+  group.new_reference("#{name}.entitlements")
+  t.build_configurations.each do |c|
     s = c.build_settings
-    s['PRODUCT_BUNDLE_IDENTIFIER'] = 'app.niskaram.widget'
+    s['PRODUCT_BUNDLE_IDENTIFIER'] = bundle_id
     s['PRODUCT_NAME'] = '$(TARGET_NAME)'
-    s['INFOPLIST_FILE'] = 'SalahMateWidget/Info.plist'
+    s['INFOPLIST_FILE'] = "#{name}/Info.plist"
     s['GENERATE_INFOPLIST_FILE'] = 'NO'
-    s['CODE_SIGN_ENTITLEMENTS'] = 'SalahMateWidget/SalahMateWidget.entitlements'
+    s['CODE_SIGN_ENTITLEMENTS'] = "#{name}/#{name}.entitlements"
     s['SWIFT_VERSION'] = '5.0'
     s['TARGETED_DEVICE_FAMILY'] = '1,2'
     s['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
-    s['MARKETING_VERSION'] = version
-    s['CURRENT_PROJECT_VERSION'] = build
+    s['MARKETING_VERSION'] = VERSION
+    s['CURRENT_PROJECT_VERSION'] = BUILD
     s['SKIP_INSTALL'] = 'YES'
     s['APPLICATION_EXTENSION_API_ONLY'] = 'YES'
     s['LD_RUNPATH_SEARCH_PATHS'] = ['$(inherited)', '@executable_path/Frameworks', '@executable_path/../../Frameworks']
   end
-  w.add_system_framework(%w[WidgetKit SwiftUI])
-  embed = app.copy_files_build_phases.find { |p| p.name == 'Embed Foundation Extensions' } ||
-          app.new_copy_files_build_phase('Embed Foundation Extensions')
-  embed.symbol_dst_subfolder_spec = :plug_ins
-  bf = embed.add_file_reference(w.product_reference, true)
+  t.add_system_framework(frameworks)
+  bf = embed.add_file_reference(t.product_reference, true)
   bf.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
-  app.add_dependency(w)
-  puts 'Added SalahMateWidget extension'
+  app.add_dependency(t)
+  puts "Added #{name} extension"
 end
+
+add_extension(proj, app, embed, 'SalahMateWidget', 'app.niskaram.widget', ['SalahMateWidget.swift'], %w[WidgetKit SwiftUI])
+add_extension(proj, app, embed, 'SalahMateMonitor', 'app.niskaram.monitor', ['SalahMonitor.swift'], %w[DeviceActivity ManagedSettings FamilyControls], [shared_ref])
+add_extension(proj, app, embed, 'SalahMateShield', 'app.niskaram.shield', ['SalahShield.swift'], %w[ManagedSettings ManagedSettingsUI])
 
 proj.save

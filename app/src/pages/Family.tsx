@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Icon, Loader, PRAYER_EMOJI, Sheet, Star, toast } from '../components/ui'
 import { useApp } from '../lib/app'
 import { useLang, useT } from '../lib/i18n'
-import { Native, platform, type LockRules } from '../lib/native'
+import { Native, platform, ScreenTime, type LockRules, type ScreenTimeStatus } from '../lib/native'
 import { dayKey, fmtCountdown, fmtTime, getTimes, nextPrayer, PRAYERS, type Prayer } from '../lib/prayer'
 import { countDone, store } from '../lib/store'
 import { replyText } from './NudgeInbox'
@@ -254,6 +254,7 @@ export function FamilyPage() {
       </div>
 
       {isChild && platform === 'android' && !myCtl?.setupDone && <ChildSetup fid={fam.id} me={user} />}
+      {isChild && platform === 'ios' && <IosChildSetup fid={fam.id} me={user} ctl={myCtl} />}
       {isChild && (
         <div className="card soft row">
           <span style={{ fontSize: 24 }}>🙋</span>
@@ -398,6 +399,54 @@ export function FamilyPage() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Child: one-time iPhone setup (Apple Screen Time)                    */
+/* ------------------------------------------------------------------ */
+function IosChildSetup({ fid, me, ctl }: { fid: string; me: Profile; ctl?: Controls | null }) {
+  const [st, setSt] = useState<ScreenTimeStatus | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { ScreenTime.status().then(setSt).catch(() => setSt({ available: false, status: 'unavailable', apps: 0, categories: 0, sites: 0 })) }, [])
+  const picked = (st?.apps || 0) + (st?.categories || 0) + (st?.sites || 0)
+  const approved = st?.status === 'approved'
+  const allow = async () => {
+    setBusy(true)
+    try {
+      const s = await ScreenTime.authorize({ child: me.role === 'child' })
+      setSt(s)
+      if (s.status !== 'approved') toast(s.error ? 'Screen Time permission isn’t available in this version of the app yet.' : 'Screen Time wasn’t allowed. You can try again.')
+    } catch { toast('Screen Time permission isn’t available in this version of the app yet.') } finally { setBusy(false) }
+  }
+  const pick = async () => {
+    setBusy(true)
+    try {
+      const s = await ScreenTime.pickApps()
+      setSt(s)
+      if (s.saved) {
+        await store.setControls(fid, me.uid, { setupDone: true, device: 'ios', apps: [], iosPicked: s.apps + s.categories + s.sites })
+        toast('Saved. These apps lock during salah until it’s marked 🕌')
+      }
+    } catch { toast('Couldn’t open the app picker. Allow Screen Time first.') } finally { setBusy(false) }
+  }
+  if (ctl?.setupDone && approved && picked > 0) {
+    return (
+      <div className="card tight row">
+        <span style={{ fontSize: 22 }}>🛡️</span>
+        <div className="grow"><b>Screen Time is on</b><p className="faint" style={{ fontSize: 13 }}>{picked} app{picked === 1 ? '' : 's'} / categories lock during salah</p></div>
+        <button className="btn ghost small" disabled={busy} onClick={pick}>Change</button>
+      </div>
+    )
+  }
+  return (
+    <div className="card attention stack">
+      <h3>🛡️ Set up this iPhone (one time)</h3>
+      <p className="faint">Do this together with your parent. iPhone uses Apple’s Screen Time to lock chosen apps during salah, like Opal.</p>
+      <button className={`option ${approved ? 'sel' : ''}`} disabled={busy || approved} onClick={allow}>{approved ? '✅' : '1️⃣'} Allow Screen Time access</button>
+      <button className={`option ${picked > 0 ? 'sel' : ''}`} disabled={busy || !approved} onClick={pick}>{picked > 0 ? '✅' : '2️⃣'} Choose apps to lock at salah{picked > 0 ? ` (${picked})` : ''}</button>
+      {st && !st.available && <p className="faint" style={{ fontSize: 12.5 }}>Needs iOS 16 or newer and the App Store / TestFlight version of SalahMate.</p>}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
 /* Child: one-time phone setup (Android)                               */
 /* ------------------------------------------------------------------ */
 function ChildSetup({ fid, me }: { fid: string; me: Profile }) {
@@ -456,7 +505,7 @@ function ControlsPanel({ child, fam, me, ctl }: { child: Profile; fam: Fam; me: 
   return (
     <div className="stack">
       <div className="row"><div className="avatar"><Av p={child} /></div><div><h2>{child.name}</h2><p className="faint">{ctl?.setupDone ? `Phone set up · ${ctl.device}` : 'Phone not set up yet'}</p></div></div>
-      {!ctl?.setupDone && <p className="card soft tight" style={{ fontSize: 14 }}>Open SalahMate on {child.name.split(' ')[0]}’s Android phone, go to Family and tap “Set up this phone”. It takes 30 seconds and only needs doing once. iPhones can’t block other apps yet (Apple must approve Screen Time access); they get the in-app lock.</p>}
+      {!ctl?.setupDone && <p className="card soft tight" style={{ fontSize: 14 }}>Open SalahMate on {child.name.split(' ')[0]}’s phone, go to Family and tap “Set up this phone”. On iPhone you’ll allow Screen Time and choose the apps together. It only needs doing once.</p>}
 
       <div className="card tight">
         <h3>🔒 Lock now</h3>
@@ -470,7 +519,7 @@ function ControlsPanel({ child, fam, me, ctl }: { child: Profile; fam: Fam; me: 
             {[15, 30, 60, 120].map((m) => <button key={m} className="btn ghost small" style={{ flex: 1 }} onClick={() => set({ manualUntil: Date.now() + m * 60000, reason: t('lockReasonBreak') })}>{m} {t('minutes')}</button>)}
           </div>
         )}
-        <p className="faint" style={{ marginTop: 6 }}>{blocked.length ? `Locks the ${blocked.length} chosen apps.` : 'No apps chosen: locks every app except SalahMate and calls.'}</p>
+        <p className="faint" style={{ marginTop: 6 }}>{ctl?.device === 'ios' ? `Locks the apps chosen on ${child.name.split(' ')[0]}’s iPhone.` : blocked.length ? `Locks the ${blocked.length} chosen apps.` : 'No apps chosen: locks every app except SalahMate and calls.'}</p>
       </div>
 
       <label className="card tight row" style={{ cursor: 'pointer' }}>
@@ -485,7 +534,9 @@ function ControlsPanel({ child, fam, me, ctl }: { child: Profile; fam: Fam; me: 
 
       <div className="card tight">
         <h3>📱 Apps to lock</h3>
-        {(ctl?.apps || []).length === 0 ? <p className="faint" style={{ marginTop: 6 }}>The app list appears here after the phone is set up.</p> : (
+        {ctl?.device === 'ios' ? (
+          <p className="faint" style={{ marginTop: 6 }}>On iPhone, Apple keeps the app list private, so the apps are chosen on {child.name.split(' ')[0]}’s iPhone (Family → Screen Time → Change). {ctl.iosPicked ? `${ctl.iosPicked} apps / categories chosen.` : 'None chosen yet.'}</p>
+        ) : (ctl?.apps || []).length === 0 ? <p className="faint" style={{ marginTop: 6 }}>The app list appears here after the phone is set up.</p> : (
           <>
             <input className="input" style={{ marginTop: 8 }} placeholder="🔍 Search apps" value={q} onChange={(e) => setQ(e.target.value)} />
             <div style={{ maxHeight: 300, overflow: 'auto', marginTop: 6 }}>
@@ -564,7 +615,7 @@ export function ChildGuard() {
   // Push rules to the Android service so locking keeps working when the app is closed.
   const rulesKey = JSON.stringify([ctl?.blocked, ctl?.manualUntil, ctl?.unlockUntil, ctl?.prayerLock, ctl?.reason, windows.length, done.join(), !!log.excused])
   useEffect(() => {
-    if (!isChild || platform !== 'android' || !ctl) return
+    if (!isChild || (platform !== 'android' && platform !== 'ios') || !ctl) return
     const rules: LockRules = {
       enabled: !!(ctl.prayerLock || (ctl.manualUntil || 0) > Date.now()),
       blocked: ctl.blocked || [],
@@ -574,7 +625,8 @@ export function ChildGuard() {
       done,
       reason: (ctl.manualUntil || 0) > Date.now() ? (ctl.reason || t('lockReasonBreak')) : t('lockReasonSalah'),
     }
-    Native.setRules(rules).catch(() => {})
+    // Android: our lock service. iPhone: Apple Screen Time shields (apps chosen on this phone).
+    ;(platform === 'ios' ? ScreenTime.setRules(rules) : Native.setRules(rules)).catch(() => {})
   }, [rulesKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!isChild || !active || !user) return null

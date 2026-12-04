@@ -33,6 +33,19 @@ interface NativeApi {
 export interface PushAction { action: string; kind: string; fid: string; id: string; at: number }
 export const Native = registerPlugin<NativeApi>('NiskaramNative')
 export const platform = Capacitor.getPlatform() // 'web' | 'android' | 'ios'
+/**
+ * iPhone only: Apple Screen Time (FamilyControls). Apps are chosen with Apple's own picker on
+ * this phone; locking applies Apple's shield screen during prayer windows, even when SalahMate is closed.
+ * Needs Apple's Family Controls permission (works in App Store / TestFlight builds, not sideloaded ones).
+ */
+export interface ScreenTimeStatus { available: boolean; status: 'approved' | 'denied' | 'notDetermined' | 'unavailable'; apps: number; categories: number; sites: number; error?: string }
+export const ScreenTime = registerPlugin<{
+  status(): Promise<ScreenTimeStatus>
+  authorize(o: { child: boolean }): Promise<ScreenTimeStatus>
+  pickApps(): Promise<ScreenTimeStatus & { saved: boolean }>
+  setRules(r: LockRules): Promise<void>
+}>('ScreenTime')
+
 /** iPhone only: hands widget data to the home-screen / lock-screen widgets (App Group). */
 const WidgetBridge = registerPlugin<{ setData(o: { json: string }): Promise<void> }>('WidgetBridge')
 

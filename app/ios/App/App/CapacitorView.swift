@@ -14,6 +14,7 @@ public struct CapacitorView: UIViewControllerRepresentable {
 class SalahMateBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(WidgetBridgePlugin())
+        bridge?.registerPluginInstance(ScreenTimePlugin())
     }
 }
 

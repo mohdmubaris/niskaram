@@ -113,7 +113,7 @@ service cloud.firestore {
         allow read: if inFamily(fid);
         allow write: if inFamily(fid) && (me().role != 'child' || (request.auth.uid == childUid
           && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys()
-               .hasOnly(['apps', 'setupDone', 'device', 'childUid', 'updatedAt'])));
+               .hasOnly(['apps', 'setupDone', 'device', 'childUid', 'updatedAt', 'iosPicked'])));
       }
       // "Can I have a few minutes?" requests from a child, answered by a parent.
       match /requests/{id} {

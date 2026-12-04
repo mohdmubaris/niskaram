@@ -103,6 +103,8 @@ export interface Controls {
   childUid: string
   /** set by the child's phone during one-time setup */
   setupDone?: boolean
+  /** iPhone: how many apps / categories were chosen with Apple's picker (the list itself stays on the phone) */
+  iosPicked?: number
   device?: 'android' | 'ios' | 'web'
   apps?: AppInfo[]
   /** set by a parent: this member is a child (their phone then switches its own role to child) */
