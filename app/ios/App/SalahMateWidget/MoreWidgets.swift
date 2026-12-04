@@ -5,7 +5,7 @@ import AppIntents
 // More SalahMate widgets:
 //  • Adhan countdown  - a ring that fills up to the next adhan (home + lock screen)
 //  • Mark my prayers  - today's 5 prayers; tap one to mark it prayed (iOS 17+)
-//  • Ayah of hope     - a short Qur'an verse of trust and comfort, new every few hours (lock + home screen)
+//  • Ayah of hope     - a short Qur'an verse of trust and comfort, new every 12 hours, at 6 AM and 6 PM (lock + home screen)
 
 // MARK: - Done state (from the app, plus anything ticked on a widget or the Dynamic Island today)
 
@@ -197,10 +197,19 @@ let HOPE: [Ayah] = [
     Ayah(ar: nil, en: "So remember Me in the morning and the evening.", ref: "Al-Insan 76:25"),
 ]
 
-/// A new verse every 4 hours, the same for everyone at the same time.
+/// A new verse every 12 hours, at 6 AM and 6 PM local time. Steps through the list in a mixed
+/// order (7 and the list size share no factor), so every verse comes round before any repeats.
+let hopeSlot: TimeInterval = 12 * 3600
+func hopeSlotStart(_ d: Date) -> Date {
+    let off = TimeInterval(TimeZone.current.secondsFromGMT(for: d)) - 6 * 3600
+    return Date(timeIntervalSince1970: floor((d.timeIntervalSince1970 + off) / hopeSlot) * hopeSlot - off)
+}
 func hopeIndex(_ d: Date) -> Int {
-    let slot = Int(d.timeIntervalSince1970 / (4 * 3600))
-    return ((slot % HOPE.count) + HOPE.count) % HOPE.count
+    let off = TimeInterval(TimeZone.current.secondsFromGMT(for: d)) - 6 * 3600
+    let slot = Int(floor((d.timeIntervalSince1970 + off) / hopeSlot))
+    let n = HOPE.count
+    let step = n % 7 == 0 ? 1 : 7
+    return (((slot * step) % n) + n) % n
 }
 
 struct HopeEntry: TimelineEntry { let date: Date; let ayah: Ayah }
@@ -210,8 +219,9 @@ struct HopeProvider: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (HopeEntry) -> Void) { completion(entry(Date())) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<HopeEntry>) -> Void) {
         let now = Date()
-        let start = Date(timeIntervalSince1970: floor(now.timeIntervalSince1970 / (4 * 3600)) * 4 * 3600)
-        let entries = [entry(now)] + (1...6).map { entry(start.addingTimeInterval(Double($0) * 4 * 3600)) }
+        let start = hopeSlotStart(now)
+        // Two days ahead, so the verse changes on time even if the app isn't opened.
+        let entries = [entry(now)] + (1...4).map { entry(start.addingTimeInterval(Double($0) * hopeSlot)) }
         completion(Timeline(entries: entries, policy: .atEnd))
     }
     func entry(_ d: Date) -> HopeEntry { HopeEntry(date: d, ayah: HOPE[hopeIndex(d)]) }
@@ -267,7 +277,7 @@ struct AyahOfHopeWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "SalahMateAyahOfHope", provider: HopeProvider()) { e in HopeView(e: e) }
             .configurationDisplayName("Ayah of hope")
-            .description("A short verse of trust in Allah, new every few hours. Allah is with you.")
+            .description("A short verse of trust in Allah, new every morning and evening. Allah is with you.")
             .supportedFamilies(families)
     }
 }

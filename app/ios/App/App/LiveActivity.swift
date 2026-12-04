@@ -1,5 +1,6 @@
 import Foundation
 import ActivityKit
+import BackgroundTasks
 
 /// Starts, updates or ends the prayer Live Activity (Dynamic Island + lock screen)
 /// from the latest widget data. Called whenever the app saves widget data, when it
@@ -10,8 +11,30 @@ enum LiveActivityController {
         Task { await syncNow() }
     }
 
+    static let refreshId = "app.niskaram.live"
+
+    /// Called at launch: lets iOS wake the app around prayer times to end an island whose window is over.
+    static func registerBackground() {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: refreshId, using: nil) { task in
+            let work = Task {
+                if #available(iOS 16.2, *) { await syncNow() }
+                task.setTaskCompleted(success: true)
+            }
+            task.expirationHandler = { work.cancel() }
+        }
+    }
+
+    static func scheduleBackground() {
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: refreshId)
+        guard PrayerLive.liveEnabled(), let at = PrayerLive.nextChange() else { return }
+        let req = BGAppRefreshTaskRequest(identifier: refreshId)
+        req.earliestBeginDate = at
+        try? BGTaskScheduler.shared.submit(req)
+    }
+
     @available(iOS 16.2, *)
     static func syncNow() async {
+        defer { scheduleBackground() }
         let current = Activity<PrayerActivityAttributes>.activities
         guard PrayerLive.liveEnabled(), ActivityAuthorizationInfo().areActivitiesEnabled,
               let now = PrayerLive.compute() else {

@@ -173,7 +173,9 @@ export async function scheduleNotifications(place: Place, s: PrayerSettings, lan
 }
 
 /** Data for all home-screen widgets (Android reads it from SharedPreferences "CapacitorStorage"). */
-export async function pushWidgetData(place: Place, s: PrayerSettings, lang: Lang, log: DayLog, weather: Weather | null, live = true) {
+export interface LiveOpts { lead: number; after: number; prayers?: string[] }
+
+export async function pushWidgetData(place: Place, s: PrayerSettings, lang: Lang, log: DayLog, weather: Weather | null, live = true, liveOpts: LiveOpts = { lead: 10, after: 15 }) {
   if (platform === 'web') return
   const t = getTimes(place, s)
   const ayah = ayahForToday()
@@ -195,6 +197,10 @@ export async function pushWidgetData(place: Place, s: PrayerSettings, lang: Lang
     lng: place.lng,
     /** iPhone: show the prayer Live Activity (Dynamic Island + lock screen) */
     live,
+    /** minutes before a prayer that the island appears, minutes it stays after adhan, and for which prayers */
+    liveLead: liveOpts.lead,
+    liveAfter: liveOpts.after,
+    livePrayers: liveOpts.prayers && liveOpts.prayers.length < PRAYERS.length ? liveOpts.prayers : null,
     // The next 7 days of prayer times, so iPhone widgets keep counting down without opening the app.
     days: Array.from({ length: 7 }, (_, i) => {
       const d = new Date(); d.setDate(d.getDate() + i); d.setHours(12, 0, 0, 0)

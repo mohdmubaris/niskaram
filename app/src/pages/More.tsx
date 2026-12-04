@@ -4,7 +4,7 @@ import { Icon, Sheet, toast } from '../components/ui'
 import { ACCENTS, useApp } from '../lib/app'
 import { APP_NAME } from '../lib/brand'
 import { LANGS, useLang, useT } from '../lib/i18n'
-import { autoMadhab, autoMethod, METHOD_LABELS, type MethodKey } from '../lib/prayer'
+import { autoMadhab, autoMethod, METHOD_LABELS, PRAYERS, type MethodKey } from '../lib/prayer'
 import { isNative, store } from '../lib/store'
 import { platform, requestNotifications } from '../lib/native'
 import { enablePush } from '../lib/push'
@@ -156,9 +156,32 @@ export function More() {
         </label>
         {platform === 'ios' && (
           <label className="list-item" style={{ cursor: 'pointer' }}><span>🏝️</span>
-            <div className="grow"><b>Dynamic Island countdown</b><p className="faint">The next prayer counts down at the top of your iPhone and on the lock screen, with a “Prayed” button at adhan time</p></div>
+            <div className="grow"><b>Dynamic Island countdown</b><p className="faint">Shows only just before each prayer, counting down at the top of your iPhone and on the lock screen, with a “Prayed” button at adhan time. It appears when SalahMate has been opened recently, or when you tap the prayer reminder.</p></div>
             <input type="checkbox" className="switch" checked={prefs.liveActivity !== false} onChange={(e) => setPrefs({ liveActivity: e.target.checked })} />
           </label>
+        )}
+        {platform === 'ios' && prefs.liveActivity !== false && (
+          <>
+            <label className="list-item"><span>⏳</span><b className="grow">Start the countdown</b>
+              <select className="input" style={{ width: 'auto', height: 40 }} value={prefs.liveLead ?? 10} onChange={(e) => setPrefs({ liveLead: Number(e.target.value) })}>{[5, 10, 15, 20, 30, 60].map((m) => <option key={m} value={m}>{m} min before</option>)}</select>
+            </label>
+            <label className="list-item"><span>✅</span><div className="grow"><b>Stay after adhan</b><p className="faint">Keeps a “Prayed” button on the island</p></div>
+              <select className="input" style={{ width: 'auto', height: 40 }} value={prefs.liveAfter ?? 15} onChange={(e) => setPrefs({ liveAfter: Number(e.target.value) })}>{[0, 5, 15, 30, 45].map((m) => <option key={m} value={m}>{m ? `${m} min` : 'Off'}</option>)}</select>
+            </label>
+            <div className="list-item" style={{ flexWrap: 'wrap', gap: 8 }}><span>🕌</span><b className="grow">For these prayers</b>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', width: '100%' }}>
+                {PRAYERS.map((p) => {
+                  const on = !prefs.livePrayers || prefs.livePrayers.includes(p)
+                  return <button key={p} type="button" className={`chip${on ? ' green' : ''}`} style={{ border: 0, cursor: 'pointer', opacity: on ? 1 : 0.6, fontSize: 13 }} aria-pressed={on} onClick={() => {
+                    const cur = prefs.livePrayers || [...PRAYERS]
+                    const next = on ? cur.filter((x) => x !== p) : [...cur, p]
+                    if (!next.length) { toast('Keep at least one prayer, or turn the countdown off'); return }
+                    setPrefs({ livePrayers: next })
+                  }}>{on ? '✓ ' : ''}{t(p)}</button>
+                })}
+              </div>
+            </div>
+          </>
         )}
         <label className="list-item"><Icon.bell /><b className="grow">{t('reminder')}</b>
           <select className="input" style={{ width: 'auto', height: 40 }} value={prefs.reminderMin} onChange={(e) => setPrefs({ reminderMin: Number(e.target.value) })}>{[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m ? `${m} ${t('minutes')}` : 'Off'}</option>)}</select>

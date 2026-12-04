@@ -8,6 +8,11 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             LiveActivityController.sync()
         }
+        // The island only shows just before (and just after) each prayer: wake up when a window ends to hide it.
+        LiveActivityController.registerBackground()
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            LiveActivityController.sync()
+        }
         return true
     }
 

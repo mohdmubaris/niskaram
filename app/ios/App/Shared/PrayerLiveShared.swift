@@ -21,6 +21,8 @@ struct PrayerActivityAttributes: ActivityAttributes {
         var names: [String]
         var dots: [Bool]
         var city: String
+        /// When the saved time passes: true = show the adhan "Prayed" view, false = show almost nothing (window over)
+        var holdAfter: Bool = true
     }
     var startedAt: Date
 }
@@ -30,12 +32,21 @@ enum PrayerLive {
     static var defaults: UserDefaults { UserDefaults(suiteName: group) ?? .standard }
     /// Set by the app at launch: refreshes the Live Activity after "Mark prayed" is tapped on it.
     static var onMark: (() async -> Void)?
-    /// How long after a prayer starts the island keeps asking "have you prayed?"
-    static let nowWindow: TimeInterval = 45 * 60
+    /// The person's island settings (More > Notifications): minutes before, minutes after, which prayers.
+    static func window() -> (lead: TimeInterval, after: TimeInterval, prayers: Set<String>?) {
+        let d = load()
+        let lead = max(1, d?.liveLead ?? 10) * 60
+        let after = max(0, d?.liveAfter ?? 15) * 60
+        let list = d?.livePrayers
+        return (lead, after, list.map(Set.init))
+    }
 
     private struct P: Codable { let key: String; let name: String; let at: Double; let done: Bool? }
     private struct D: Codable { let times: [P] }
-    private struct Data_: Codable { let city: String?; let times: [P]?; let days: [D]?; let live: Bool? }
+    private struct Data_: Codable {
+        let city: String?; let times: [P]?; let days: [D]?; let live: Bool?
+        let liveLead: Double?; let liveAfter: Double?; let livePrayers: [String]?
+    }
 
     private static func load() -> Data_? {
         guard let s = defaults.string(forKey: "widget"), let d = s.data(using: .utf8) else { return nil }
@@ -96,17 +107,37 @@ enum PrayerLive {
         let dots = todays.map { isDone($0.p.key) }
         let city = data.city ?? ""
 
-        if let p = prev, cal.isDate(p.at, inSameDayAs: now), now.timeIntervalSince(p.at) < nowWindow, !isDone(p.p.key) {
+        let w = window()
+        func wanted(_ key: String) -> Bool { w.prayers?.contains(key) ?? true }
+
+        // Just after adhan: "It's Dhuhr time" with the Prayed button, for the minutes the person chose.
+        if let p = prev, w.after > 0, wanted(p.p.key), now.timeIntervalSince(p.at) < w.after, !isDone(p.p.key) {
             let prevPrev = ni > 1 ? slots[ni - 2].at : p.at.addingTimeInterval(-3600)
             let s = PrayerActivityAttributes.ContentState(mode: "now", key: p.p.key, name: p.p.name, at: p.at, prevAt: prevPrev,
-                                                          nextName: next.p.name, nextAt: next.at, day: today, names: names, dots: dots, city: city)
-            return (s, min(p.at.addingTimeInterval(nowWindow), next.at))
+                                                          nextName: next.p.name, nextAt: next.at, day: dayKey(p.at), names: names, dots: dots, city: city,
+                                                          holdAfter: false)
+            return (s, min(p.at.addingTimeInterval(w.after), next.at))
         }
-        let from = prev?.at ?? next.at.addingTimeInterval(-3 * 3600)
+        // Only in the last few minutes before a prayer (10 by default), never all day.
+        guard wanted(next.p.key), next.at.timeIntervalSince(now) <= w.lead else { return nil }
+        let from = next.at.addingTimeInterval(-w.lead)
         let after = ni + 1 < slots.count ? slots[ni + 1] : next
         let s = PrayerActivityAttributes.ContentState(mode: "next", key: next.p.key, name: next.p.name, at: next.at, prevAt: from,
-                                                      nextName: after.p.name, nextAt: after.at, day: dayKey(next.at), names: names, dots: dots, city: city)
+                                                      nextName: after.p.name, nextAt: after.at, day: dayKey(next.at), names: names, dots: dots, city: city,
+                                                      holdAfter: w.after > 0)
         return (s, next.at)
+    }
+
+    /// When the island next needs attention (start of a window, or end of one), so the app can wake to tidy it.
+    static func nextChange(now: Date = Date()) -> Date? {
+        guard let data = load() else { return nil }
+        let w = window()
+        var dates: [Date] = []
+        for d in data.days ?? [] { for p in d.times where w.prayers?.contains(p.key) ?? true {
+            let at = Date(timeIntervalSince1970: p.at / 1000)
+            dates.append(at.addingTimeInterval(-w.lead)); dates.append(at); dates.append(at.addingTimeInterval(w.after))
+        } }
+        return dates.filter { $0 > now.addingTimeInterval(30) }.min()
     }
 }
 

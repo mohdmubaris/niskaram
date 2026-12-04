@@ -107,7 +107,7 @@ export function Home() {
     if (!place) return
     scheduleNotifications(place, prefs, lang, { beforeMin: pauseReminders ? 0 : prefs.reminderMin, checkAfterMin: pauseReminders ? 0 : prefs.checkAfterMin, logged: log || undefined, shukrOn: prefs.shukrOn, shukrTime: prefs.shukrTime, morningOn: prefs.morningOn, adhanOn: prefs.adhanOn !== false && !pauseReminders })
   }, [place, prefs.method, prefs.madhab, prefs.reminderMin, prefs.checkAfterMin, prefs.shukrOn, prefs.shukrTime, prefs.morningOn, prefs.adhanOn, lang, log === null, pauseReminders]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (place && log) pushWidgetData(place, prefs, lang, log, weather, prefs.liveActivity !== false && !pauseReminders) }, [place, done, lang, weather, prefs.liveActivity, pauseReminders]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (place && log) pushWidgetData(place, prefs, lang, log, weather, prefs.liveActivity !== false && !pauseReminders, { lead: prefs.liveLead ?? 10, after: prefs.liveAfter ?? 15, prayers: prefs.livePrayers }) }, [place, done, lang, weather, prefs.liveActivity, prefs.liveLead, prefs.liveAfter, (prefs.livePrayers || []).join(), pauseReminders]) // eslint-disable-line react-hooks/exhaustive-deps
   // iPhone: save prayers marked with "✓ Prayed" on the Dynamic Island while the app was closed.
   useEffect(() => {
     if (!user) return

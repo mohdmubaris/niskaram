@@ -10,6 +10,8 @@ private let glow = Color(red: 1.0, green: 0.86, blue: 0.48)
 
 /// What to show, given the saved state and whether its time has passed (`stale`).
 private struct Phase {
+    /// The chosen window is over: keep the island almost invisible until the app tidies it away.
+    let hidden: Bool
     let isNow: Bool
     let key: String
     let name: String
@@ -17,10 +19,10 @@ private struct Phase {
     let from: Date
 
     init(_ s: PrayerActivityAttributes.ContentState, stale: Bool) {
-        if s.mode == "next" && !stale { isNow = false; key = s.key; name = s.name; at = s.at; from = s.prevAt }
-        else if s.mode == "next" { isNow = true; key = s.key; name = s.name; at = s.at; from = s.at }
-        else if !stale { isNow = true; key = s.key; name = s.name; at = s.at; from = s.at }
-        else { isNow = false; key = ""; name = s.nextName; at = s.nextAt; from = s.at }
+        if s.mode == "next" && !stale { hidden = false; isNow = false; key = s.key; name = s.name; at = s.at; from = s.prevAt }
+        else if s.mode == "next" && s.holdAfter { hidden = false; isNow = true; key = s.key; name = s.name; at = s.at; from = s.at }
+        else if s.mode == "now" && !stale { hidden = false; isNow = true; key = s.key; name = s.name; at = s.at; from = s.at }
+        else { hidden = true; isNow = false; key = ""; name = s.nextName; at = s.nextAt; from = s.at }
     }
     var icon: String { emoji[key] ?? "🕌" }
     var range: ClosedRange<Date> { min(from, at.addingTimeInterval(-60))...at }
@@ -132,7 +134,11 @@ struct SalahMateLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PrayerActivityAttributes.self) { ctx in
             let ph = Phase(ctx.state, stale: ctx.isStale)
-            LockCard(s: ctx.state, ph: ph)
+            Group {
+                if ph.hidden {
+                    HStack { Text("🕌"); Text("Next: \(ph.name) at \(ph.at.formatted(date: .omitted, time: .shortened))").font(.system(size: 14, weight: .semibold)).foregroundColor(.white.opacity(0.8)); Spacer() }.padding(12)
+                } else { LockCard(s: ctx.state, ph: ph) }
+            }
                 .activityBackgroundTint(ph.isNow ? Color(red: 0.10, green: 0.22, blue: 0.10) : deep)
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { ctx in
@@ -168,18 +174,22 @@ struct SalahMateLiveActivity: Widget {
                     .padding(.horizontal, 4)
                 }
             } compactLeading: {
+                if ph.hidden { EmptyView() } else {
                 HStack(spacing: 3) {
                     Text(ph.icon).font(.system(size: 14))
                     Text(String(ph.name.prefix(ph.isNow ? 8 : 3))).font(.system(size: 12, weight: .heavy, design: .rounded)).foregroundColor(ph.isNow ? glow : mint)
                 }
+                }
             } compactTrailing: {
-                if ph.isNow {
+                if ph.hidden {
+                    EmptyView()
+                } else if ph.isNow {
                     Text("Now").font(.system(size: 13, weight: .heavy, design: .rounded)).foregroundColor(glow)
                 } else {
                     Countdown(ph: ph, size: 13).multilineTextAlignment(.trailing).frame(maxWidth: 46)
                 }
             } minimal: {
-                Text(ph.icon).font(.system(size: 13))
+                if ph.hidden { EmptyView() } else { Text(ph.icon).font(.system(size: 13)) }
             }
             .keylineTint(ph.isNow ? glow : mint)
         }
