@@ -129,13 +129,13 @@ const MORE = [
   ['🧾', 'Missed prayers (qada)', 'A gentle, private plan to make up what you owe, one prayer at a time.'],
   ['🌸', 'Private for sisters', 'An optional period tracker that pauses reminders and keeps your streak. It never leaves your phone.'],
   ['😊', 'Duas for your mood', 'Anxious, sad, grateful, angry? Find the dua the Prophet ﷺ taught for that feeling.'],
-  ['🏅', 'Optional badges', '519 badges and points, only if your family wants them. Turn them off for worship-only mode.'],
+  ['🏅', '519 badges', 'Points, levels and badges for everyone. Parents choose whether the family sees them or they stay private.'],
   ['🌍', 'Your language', 'English, العربية and മലയാളം, with right-to-left layout for Arabic.'],
 ]
 
 const FAQ = [
   ['Is it really free?', 'Yes. SalahMate is free forever, with no ads and no paid features. It is made as sadaqah for the ummah.'],
-  ['Do I have to use points and badges?', 'No. Each family chooses “worship only” or points & badges, and parents can switch any time. The focus is Allah, not the app.'],
+  ['Who sees my points and badges?', 'Everyone earns their own points, levels and badges. Parents decide whether they are shared with the family in a weekly challenge or kept private, and can switch any time. The focus is Allah, not the app.'],
   ['What can parents control?', 'Parents see their children’s salah, send reminders, approve requests and, on Android, can lock chosen apps until a prayer is logged.'],
   ['Is my data private?', 'Your salah is shared only with the family you join, and you can keep it private. We never sell data and never show ads.'],
   ['How are prayer times calculated?', 'From your location with the method used in your country (you can change it), plus Hanafi or Shafi‘i Asr.'],
@@ -263,7 +263,7 @@ export function Landing() {
         <div className="lp-track">
           {[0, 1].map((k) => (
             <div key={k} className="lp-track-set">
-              {['🕰️ Prayer times', '🧭 Qibla', '👨‍👩‍👧 Family', '🤲 Check-ins', '📿 Tasbih', '📖 Adhkar', '💚 Shukr', '🔔 Reminders', '🌙 Sunnah fasts', '🕌 Jumu‘ah', '🌳 Family garden', '🏅 Badges (optional)', '🌍 3 languages'].map((x) => <span key={x}>{x}</span>)}
+              {['🕰️ Prayer times', '🧭 Qibla', '👨‍👩‍👧 Family', '🤲 Check-ins', '📿 Tasbih', '📖 Adhkar', '💚 Shukr', '🔔 Reminders', '🌙 Sunnah fasts', '🕌 Jumu‘ah', '🌳 Family garden', '🏅 519 badges', '🌍 3 languages'].map((x) => <span key={x}>{x}</span>)}
             </div>
           ))}
         </div>
@@ -272,7 +272,7 @@ export function Landing() {
       {/* ---------------- stats ---------------- */}
       <section className="lp-stats" data-reveal>
         <div><b><CountUp to={5} /></b><span>daily prayers, never missed</span></div>
-        <div><b><CountUp to={519} /></b><span>optional badges to earn</span></div>
+        <div><b><CountUp to={519} /></b><span>badges to earn</span></div>
         <div><b><CountUp to={3} /></b><span>languages, incl. Arabic</span></div>
         <div><b><CountUp to={0} /></b><span>ads. Ever.</span></div>
       </section>
@@ -328,7 +328,7 @@ export function Landing() {
             <li><b>👀 See today at a glance:</b> who has prayed, who is due, with live updates.</li>
             <li><b>💌 Kind reminders:</b> a message or a short voice note, answered with “Going now” or “Already prayed”.</li>
             <li><b>🔒 Screen-time help:</b> on Android, parents can lock chosen apps until salah is logged.</li>
-            <li><b>🤍 Worship first:</b> points & badges are optional, so each family decides.</li>
+            <li><b>🤍 Worship first:</b> everyone earns points & badges, and parents decide if the family sees them.</li>
           </ul>
           <button className="btn accent lp-shine" onClick={() => go('/signup')}>Create your family</button>
         </div>

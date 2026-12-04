@@ -33,8 +33,8 @@ export function setRewardsConfig(c: RewardsConfig | null) {
 export const getRewardsConfig = () => config
 
 /**
- * Families can switch points off ("worship for Allah, not for the app"). When off, nothing is
- * counted or shown for members of that family: no points, levels, badges or weekly challenge.
+ * Everyone always earns their own points, levels and badges. `pointsOn()` means the parents
+ * chose to SHARE them with the family (the weekly family challenge); when off they stay private.
  */
 /** id of the family-wide settings doc (in families/{fid}/controls, which parents can write) */
 export const FAMILY_SETTINGS = '_family'

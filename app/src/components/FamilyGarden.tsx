@@ -13,7 +13,7 @@ const SLOTS = Array.from({ length: 40 }, (_, i) => {
 
 /**
  * A shared, non-competitive garden: every prayer anyone in the family logs today grows a leaf,
- * and the tree blossoms when everyone has prayed Fajr. Shown even in "worship only" families.
+ * and the tree blossoms when everyone has prayed Fajr. Shown whether or not points are shared.
  */
 export function FamilyGarden({ members }: { members: Profile[] }) {
   const [logs, setLogs] = useState<Record<string, DayLog>>({})

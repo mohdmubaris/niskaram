@@ -152,14 +152,8 @@ export function BadgeCarousel({ user }: { user: Profile }) {
 export function LevelCard({ user }: { user: Profile }) {
   useRewardsConfig()
   const [open, setOpen] = useState(false)
-  if (!pointsOn()) {
-    return (
-      <div className="card soft row" style={{ gap: 12 }}>
-        <span style={{ fontSize: 24 }}>🤍</span>
-        <div className="grow"><b>Points are off in your family</b><p className="faint" style={{ fontSize: 13 }}>Pray for Allah alone. Your streak is still here: 🔥 {user.streak || 0} days.</p></div>
-      </div>
-    )
-  }
+  // Always shown: your own points and badges. The family setting only decides sharing.
+  const shared = !!user.familyId && pointsOn()
   const lv = levelFor(user.points || 0)
   const week = currentWeekPoints(user)
   const total = activeBadges().length
@@ -170,7 +164,10 @@ export function LevelCard({ user }: { user: Profile }) {
       <div className="row" style={{ gap: 14 }}>
         <div className="lv-icon">{lv.icon}</div>
         <div className="grow">
-          <p className="faint" style={{ fontWeight: 700, fontSize: 12 }}>LEVEL {lv.index + 1}</p>
+          <div className="row between" style={{ gap: 6 }}>
+            <p className="faint" style={{ fontWeight: 700, fontSize: 12 }}>LEVEL {lv.index + 1}</p>
+            {user.familyId && <span className="chip" style={{ fontSize: 11 }}>{shared ? '👨‍👩‍👧 Shared with family' : '🔒 Only you'}</span>}
+          </div>
           <h2 style={{ marginTop: 0 }}>{lv.name}</h2>
           <div className="lv-bar"><i style={{ width: `${Math.round(lv.progress * 100)}%` }} /></div>
           <p className="faint" style={{ fontSize: 12, marginTop: 6 }}>

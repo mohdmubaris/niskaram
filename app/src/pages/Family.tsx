@@ -96,18 +96,21 @@ function MemberCard({ m, me, fam, ctl, onNudge, onControls, onRole }: { m: Profi
   )
 }
 
-/** Worship only, or with points & badges. Parents can change it any time. */
+/**
+ * Everyone always earns their own points, levels and badges. Parents only choose whether
+ * they are shared with the family (the weekly family challenge). Change it any time.
+ */
 function PointsChoice({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
   return (
     <div className="pts-choice">
       <button type="button" className={`pts-opt ${!value ? 'on' : ''}`} onClick={() => onChange(false)}>
         <span className="pts-ic">🤍</span>
-        <span className="grow"><b>Worship only</b><small>No points or competition. Pray for Allah, not for the app.</small></span>
+        <span className="grow"><b>Keep them private</b><small>Each person sees only their own points and badges. No family ranking or competition.</small></span>
         <span className="pts-radio" />
       </button>
       <button type="button" className={`pts-opt ${value ? 'on' : ''}`} onClick={() => onChange(true)}>
         <span className="pts-ic">⭐</span>
-        <span className="grow"><b>With points & badges</b><small>Levels, badges and a weekly family challenge. Helpful for motivating children.</small></span>
+        <span className="grow"><b>Share with the family</b><small>A weekly family challenge where everyone sees each other’s points. Helpful for motivating children.</small></span>
         <span className="pts-radio" />
       </button>
     </div>
@@ -202,7 +205,7 @@ export function FamilyPage() {
           </p>
         </div>
         {mode === 'create' && (
-          <div className="field"><span>Points & badges in this family?</span>
+          <div className="field"><span>Share points & badges with the family?</span>
             <PointsChoice value={withPoints} onChange={setWithPoints} />
           </div>
         )}
@@ -277,11 +280,11 @@ export function FamilyPage() {
 
       {(user.role === 'parent' || user.uid === fam.ownerUid) && (
         <div className="card">
-          <h3>⭐ Points & badges</h3>
-          <p className="faint" style={{ fontSize: 13, marginTop: 4 }}>For the whole family. When off, nothing is counted: no points, levels, badges or weekly challenge. Change it any time.</p>
+          <h3>⭐ Sharing points & badges</h3>
+          <p className="faint" style={{ fontSize: 13, marginTop: 4 }}>Everyone always earns their own points, levels and badges in Progress. You decide whether the family sees each other’s points in a weekly challenge. Change it any time.</p>
           <div style={{ marginTop: 10 }}>
             <PointsChoice value={controls[FAMILY_SETTINGS]?.pointsOn !== false} onChange={(v) =>
-              store.setControls(fam.id, FAMILY_SETTINGS, { pointsOn: v, updatedBy: user.uid }).then(() => toast(v ? 'Points & badges are on for the family ⭐' : 'Points are off. Worship only 🤍'))} />
+              store.setControls(fam.id, FAMILY_SETTINGS, { pointsOn: v, updatedBy: user.uid }).then(() => toast(v ? 'Points are shared with the family ⭐' : 'Points are private now. Each person sees only their own 🤍'))} />
           </div>
         </div>
       )}
