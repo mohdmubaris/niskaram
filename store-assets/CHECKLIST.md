@@ -22,12 +22,11 @@ Everything in the code, the website and this folder is prepared. These are the s
   - Name: GitHub · Access: **Admin** → Generate → **Download** the `AuthKey_XXXX.p8` (only downloadable once)
 - [ ] Note the **Key ID** and the **Issuer ID** shown on that page.
 
-## 5. Add the secrets to GitHub
-github.com/mohdmubaris/niskaram → Settings → Secrets and variables → Actions → **New repository secret** (4 times):
-- [ ] `APPLE_TEAM_ID` = your Team ID
-- [ ] `ASC_KEY_ID` = the Key ID
-- [ ] `ASC_ISSUER_ID` = the Issuer ID
-- [ ] `ASC_KEY_P8` = open the .p8 file in Notepad and paste **all** of it (including the BEGIN/END lines)
+## 5. Release settings + the one secret
+- [ ] Send me your **Team ID** and **Issuer ID** (not secret); I fill them into `app/ios/release.config`.
+- [ ] github.com/mohdmubaris/niskaram → Settings → Secrets and variables → Actions → **New repository secret**:
+      Name `ASC_KEY_P8` · Secret: open the .p8 file in Notepad and paste **all** of it (including the BEGIN/END lines).
+      This is the only secret. The workflow stops with a clear message if anything is missing.
 
 ## 6. Push notifications on iPhone (family reminders)
 - [ ] developer.apple.com → Certificates, IDs & Profiles → **Keys** → **+** → tick **Apple Push Notifications service (APNs)** → Continue → Register → **Download** the .p8, note its Key ID
