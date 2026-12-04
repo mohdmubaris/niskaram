@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import UIKit
 import CoreLocation
 
 // MARK: - Data the app shares (see CapacitorView.swift / native.ts pushWidgetData)
@@ -134,14 +135,53 @@ struct Provider: TimelineProvider {
 
 // MARK: - Look
 
-let green = Color(red: 0.06, green: 0.42, blue: 0.27)
-let mint = Color(red: 0.53, green: 0.86, blue: 0.69)
-let gold = Color(red: 0.95, green: 0.78, blue: 0.35)
 let emoji: [String: String] = ["fajr": "🌅", "dhuhr": "☀️", "asr": "🌤️", "maghrib": "🌇", "isha": "🌙"]
+
+/// The app's look (Classic / Black / Golden, light or dark, and the chosen colour), sent by the app
+/// with the widget data. Each colour has a light and a dark version; iOS picks the one that matches
+/// (for "System" they differ, for a fixed Light or Dark choice they are the same).
+struct WPal: Codable { let bg: [String]; let ink: String; let sub: String; let hi: String; let done: String }
+struct WThemeData: Codable { let light: WPal; let dark: WPal }
+private struct WThemeHolder: Codable { let theme: WThemeData? }
+
+enum WTheme {
+    private static var raw: String?
+    private static var cached: WThemeData?
+    static func data() -> WThemeData? {
+        let s = UserDefaults(suiteName: Shared.group)?.string(forKey: "widget")
+        if s != raw {
+            raw = s
+            cached = s.flatMap { $0.data(using: .utf8) }.flatMap { try? JSONDecoder().decode(WThemeHolder.self, from: $0) }?.theme
+        }
+        return cached
+    }
+    static func ui(_ hex: String) -> UIColor? {
+        var h = hex.trimmingCharacters(in: .whitespaces)
+        if h.hasPrefix("#") { h.removeFirst() }
+        guard h.count == 6, let v = UInt32(h, radix: 16) else { return nil }
+        return UIColor(red: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: 1)
+    }
+    static func color(_ pick: (WPal) -> String, _ fallback: Color) -> Color {
+        guard let d = data(), let l = ui(pick(d.light)), let k = ui(pick(d.dark)) else { return fallback }
+        return Color(UIColor { $0.userInterfaceStyle == .dark ? k : l })
+    }
+}
+
+/// main text
+var ink: Color { WTheme.color({ $0.ink }, .white) }
+/// small labels ("NEXT PRAYER")
+var mint: Color { WTheme.color({ $0.sub }, Color(red: 0.53, green: 0.86, blue: 0.69)) }
+/// highlights (countdown, Arabic)
+var gold: Color { WTheme.color({ $0.hi }, Color(red: 0.95, green: 0.78, blue: 0.35)) }
+/// the tick inside a "prayed" circle
+var green: Color { WTheme.color({ $0.done }, Color(red: 0.06, green: 0.42, blue: 0.27)) }
 
 struct Background: View {
     var body: some View {
-        LinearGradient(colors: [Color(red: 0.04, green: 0.24, blue: 0.15), green, Color(red: 0.13, green: 0.65, blue: 0.42)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: (0..<3).map { i in
+            WTheme.color({ $0.bg.count > i ? $0.bg[i] : ($0.bg.last ?? "#0f6b45") },
+                         [Color(red: 0.04, green: 0.24, blue: 0.15), Color(red: 0.06, green: 0.42, blue: 0.27), Color(red: 0.13, green: 0.65, blue: 0.42)][i])
+        }, startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }
 
@@ -163,15 +203,15 @@ struct SmallContent: View {
         VStack(alignment: .leading, spacing: 3) {
             Text("NEXT PRAYER").font(.system(size: 10, weight: .heavy)).foregroundColor(mint).kerning(0.6)
             if let n = e.next {
-                Text("\(emoji[n.key] ?? "🕌") \(n.name)").font(.system(size: 22, weight: .bold, design: .rounded)).foregroundColor(.white).minimumScaleFactor(0.6).lineLimit(1)
-                Text(n.at, style: .time).font(.system(size: 13, weight: .semibold)).foregroundColor(.white.opacity(0.85))
+                Text("\(emoji[n.key] ?? "🕌") \(n.name)").font(.system(size: 22, weight: .bold, design: .rounded)).foregroundColor(ink).minimumScaleFactor(0.6).lineLimit(1)
+                Text(n.at, style: .time).font(.system(size: 13, weight: .semibold)).foregroundColor(ink.opacity(0.85))
                 Spacer(minLength: 2)
                 Text(n.at, style: .timer).font(.system(size: 24, weight: .heavy, design: .rounded)).monospacedDigit().foregroundColor(gold).lineLimit(1).minimumScaleFactor(0.6)
             } else {
-                Text("Open SalahMate").font(.headline).foregroundColor(.white)
-                Text("once to load prayer times").font(.caption).foregroundColor(.white.opacity(0.8))
+                Text("Open SalahMate").font(.headline).foregroundColor(ink)
+                Text("once to load prayer times").font(.caption).foregroundColor(ink.opacity(0.8))
             }
-            if let c = e.data?.city, !c.isEmpty { Text(c).font(.system(size: 10, weight: .semibold)).foregroundColor(.white.opacity(0.7)).lineLimit(1) }
+            if let c = e.data?.city, !c.isEmpty { Text(c).font(.system(size: 10, weight: .semibold)).foregroundColor(ink.opacity(0.7)).lineLimit(1) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
@@ -197,8 +237,8 @@ struct MediumContent: View {
                         Text(s.at, style: .time).font(.system(size: 12, weight: isNext ? .heavy : .regular)).monospacedDigit()
                     }
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(isNext ? Color.white.opacity(0.22) : Color.clear))
-                    .foregroundColor(s.at < e.date ? .white.opacity(0.55) : .white)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(isNext ? ink.opacity(0.22) : Color.clear))
+                    .foregroundColor(s.at < e.date ? ink.opacity(0.55) : ink)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -213,13 +253,13 @@ struct LargeView: View {
             MediumContent(e: e).frame(height: 150)
             if let a = e.data?.ayah, !a.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("“\(a)”").font(.system(size: 13, weight: .medium)).foregroundColor(.white).lineLimit(4)
+                    Text("“\(a)”").font(.system(size: 13, weight: .medium)).foregroundColor(ink).lineLimit(4)
                     if let r = e.data?.ayahRef { Text(r).font(.system(size: 11, weight: .semibold)).foregroundColor(mint) }
                 }
                 .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Color.black.opacity(0.18)))
+                .background(RoundedRectangle(cornerRadius: 14).fill(ink.opacity(0.08)))
             }
-            if let h = e.data?.hijri { Text(h).font(.system(size: 11, weight: .semibold)).foregroundColor(.white.opacity(0.75)) }
+            if let h = e.data?.hijri { Text(h).font(.system(size: 11, weight: .semibold)).foregroundColor(ink.opacity(0.75)) }
         }
         .widgetBG()
     }

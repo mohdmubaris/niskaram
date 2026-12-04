@@ -13,6 +13,7 @@ import { haptic } from '../lib/haptics'
 import { countDone, store } from '../lib/store'
 import type { DayLog, Status } from '../lib/types'
 import { getWeather, type Weather } from '../lib/weather'
+import { widgetTheme } from '../lib/widgetTheme'
 import { LocationPicker } from './Onboarding'
 import { PrayerLogCard } from '../components/PrayerLogCard'
 import { AdhkarFlow } from '../components/AdhkarFlow'
@@ -111,9 +112,9 @@ export function Home() {
   const liveSig = JSON.stringify(liveOpts)
   useEffect(() => {
     if (!place || !log) return
-    pushWidgetData(place, prefs, lang, log, weather, liveOpts)
+    pushWidgetData(place, prefs, lang, log, weather, liveOpts, widgetTheme(prefs.skin || 'classic', prefs.theme, prefs.accent))
     if (user) syncLiveSchedule(user.uid, place, prefs, lang, log, liveOpts, (id, data) => data ? store.saveLive(id, data) : store.deleteLive(id))
-  }, [place, done, lang, weather, liveSig, user?.uid]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [place, done, lang, weather, liveSig, user?.uid, prefs.skin, prefs.theme, prefs.accent]) // eslint-disable-line react-hooks/exhaustive-deps
   // iPhone: save prayers marked with "✓ Prayed" on the Dynamic Island while the app was closed.
   useEffect(() => {
     if (!user) return

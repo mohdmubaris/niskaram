@@ -7,6 +7,8 @@ import AppIntents
 
 private let deep = Color(red: 0.02, green: 0.16, blue: 0.10)
 private let glow = Color(red: 1.0, green: 0.86, blue: 0.48)
+private let laMint = Color(red: 0.53, green: 0.86, blue: 0.69)
+private let laGold = Color(red: 0.95, green: 0.78, blue: 0.35)
 
 /// What to show, given the saved state and whether its time has passed (`stale`).
 private struct Phase {
@@ -48,7 +50,7 @@ private struct Dots: View {
                 let done = i < s.dots.count && s.dots[i]
                 VStack(spacing: 3) {
                     ZStack {
-                        Circle().fill(done ? mint : Color.white.opacity(0.14)).frame(width: 12, height: 12)
+                        Circle().fill(done ? laMint : Color.white.opacity(0.14)).frame(width: 12, height: 12)
                         if done { Image(systemName: "checkmark").font(.system(size: 7, weight: .black)).foregroundColor(deep) }
                     }
                     .overlay(Circle().stroke(n == current ? glow : .clear, lineWidth: 1.5).frame(width: 16, height: 16))
@@ -72,7 +74,7 @@ private struct PrayedButton: View {
                         .padding(.horizontal, 12).padding(.vertical, 7)
                 }
                 .buttonStyle(.plain).foregroundColor(deep)
-                .background(Capsule().fill(LinearGradient(colors: [glow, gold], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                .background(Capsule().fill(LinearGradient(colors: [glow, laGold], startPoint: .topLeading, endPoint: .bottomTrailing)))
             }
         }
     }
@@ -88,7 +90,7 @@ private struct Headline: View {
                 Text("Allahu Akbar · come to prayer").font(.system(size: 12, weight: .semibold)).foregroundColor(glow)
             } else {
                 Text("\(ph.name) at \(ph.at.formatted(date: .omitted, time: .shortened))").font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundColor(.white)
-                Text("Next salah").font(.system(size: 12, weight: .semibold)).foregroundColor(mint)
+                Text("Next salah").font(.system(size: 12, weight: .semibold)).foregroundColor(laMint)
             }
         }
     }
@@ -103,7 +105,7 @@ private struct LockCard: View {
             HStack(alignment: .center, spacing: 12) {
                 ZStack {
                     Circle().fill(ph.isNow ? glow.opacity(0.25) : Color.white.opacity(0.1)).frame(width: 44, height: 44)
-                    Circle().stroke(ph.isNow ? glow : mint.opacity(0.5), lineWidth: 1.5).frame(width: 44, height: 44)
+                    Circle().stroke(ph.isNow ? glow : laMint.opacity(0.5), lineWidth: 1.5).frame(width: 44, height: 44)
                     Text(ph.icon).font(.system(size: 22))
                 }
                 Headline(ph: ph)
@@ -143,7 +145,7 @@ struct SalahMateLiveActivity: Widget {
                         Text(ph.icon).font(.system(size: 24))
                         VStack(alignment: .leading, spacing: 0) {
                             Text(ph.name).font(.system(size: 16, weight: .heavy, design: .rounded)).foregroundColor(.white)
-                            Text(ph.isNow ? "Now" : ph.at.formatted(date: .omitted, time: .shortened)).font(.system(size: 11, weight: .semibold)).foregroundColor(ph.isNow ? glow : mint)
+                            Text(ph.isNow ? "Now" : ph.at.formatted(date: .omitted, time: .shortened)).font(.system(size: 11, weight: .semibold)).foregroundColor(ph.isNow ? glow : laMint)
                         }
                     }
                     .padding(.leading, 4)
@@ -170,7 +172,7 @@ struct SalahMateLiveActivity: Widget {
             } compactLeading: {
                 HStack(spacing: 3) {
                     Text(ph.icon).font(.system(size: 14))
-                    Text(String(ph.name.prefix(ph.isNow ? 8 : 3))).font(.system(size: 12, weight: .heavy, design: .rounded)).foregroundColor(ph.isNow ? glow : mint)
+                    Text(String(ph.name.prefix(ph.isNow ? 8 : 3))).font(.system(size: 12, weight: .heavy, design: .rounded)).foregroundColor(ph.isNow ? glow : laMint)
                 }
             } compactTrailing: {
                 if ph.isNow {
@@ -181,7 +183,7 @@ struct SalahMateLiveActivity: Widget {
             } minimal: {
                 Text(ph.icon).font(.system(size: 13))
             }
-            .keylineTint(ph.isNow ? glow : mint)
+            .keylineTint(ph.isNow ? glow : laMint)
         }
     }
 }

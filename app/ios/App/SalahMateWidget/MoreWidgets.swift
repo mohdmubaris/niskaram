@@ -25,21 +25,21 @@ struct AdhanRing: View {
     var body: some View {
         if let n = e.next, let p = e.prev {
             ZStack {
-                Circle().stroke(Color.white.opacity(0.15), lineWidth: lineWidth)
+                Circle().stroke(ink.opacity(0.15), lineWidth: lineWidth)
                 Circle()
                     .trim(from: 0, to: min(1, max(0.02, e.date.timeIntervalSince(p.at) / max(1, n.at.timeIntervalSince(p.at)))))
                     .stroke(LinearGradient(colors: [mint, gold], startPoint: .top, endPoint: .bottom), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 VStack(spacing: 1) {
                     Text(emoji[n.key] ?? "🕌").font(.system(size: 18))
-                    Text(n.name).font(.system(size: 13, weight: .heavy, design: .rounded)).foregroundColor(.white)
+                    Text(n.name).font(.system(size: 13, weight: .heavy, design: .rounded)).foregroundColor(ink)
                     Text(n.at, style: .timer).font(.system(size: 15, weight: .heavy, design: .rounded)).monospacedDigit()
                         .foregroundColor(gold).multilineTextAlignment(.center).lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .padding(.horizontal, lineWidth + 6)
             }
         } else {
-            VStack(spacing: 4) { Text("🕌").font(.title2); Text("Open SalahMate once").font(.caption2).foregroundColor(.white) }
+            VStack(spacing: 4) { Text("🕌").font(.title2); Text("Open SalahMate once").font(.caption2).foregroundColor(ink) }
         }
     }
 }
@@ -100,13 +100,13 @@ struct PrayerChip: View {
     var body: some View {
         VStack(spacing: 3) {
             ZStack {
-                Circle().fill(done ? mint : Color.white.opacity(isNext ? 0.25 : 0.12)).frame(width: 34, height: 34)
+                Circle().fill(done ? mint : ink.opacity(isNext ? 0.25 : 0.12)).frame(width: 34, height: 34)
                 if done { Image(systemName: "checkmark").font(.system(size: 14, weight: .black)).foregroundColor(green) }
                 else { Text(emoji[s.key] ?? "🕌").font(.system(size: 16)).opacity(past || isNext ? 1 : 0.55) }
             }
             .overlay(Circle().stroke(isNext ? gold : .clear, lineWidth: 2).frame(width: 38, height: 38))
-            Text(s.name).font(.system(size: 11, weight: .bold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7)
-            Text(s.at, style: .time).font(.system(size: 9, weight: .semibold)).foregroundColor(.white.opacity(0.7))
+            Text(s.name).font(.system(size: 11, weight: .bold)).foregroundColor(ink).lineLimit(1).minimumScaleFactor(0.7)
+            Text(s.at, style: .time).font(.system(size: 9, weight: .semibold)).foregroundColor(ink.opacity(0.7))
         }
         .frame(maxWidth: .infinity)
     }
@@ -137,7 +137,7 @@ struct MarkPrayersView: View {
                     }
                 }
             }
-            Text(footer(today: today, done: done)).font(.system(size: 10, weight: .semibold)).foregroundColor(.white.opacity(0.75)).lineLimit(1)
+            Text(footer(today: today, done: done)).font(.system(size: 10, weight: .semibold)).foregroundColor(ink.opacity(0.75)).lineLimit(1)
         }
         .widgetBG()
     }
@@ -258,10 +258,10 @@ struct HopeView: View {
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 Text("“\(e.ayah.en)”").font(.system(size: family == .systemSmall ? 14 : 16, weight: .bold, design: .serif))
-                    .foregroundColor(.white).lineLimit(family == .systemSmall ? 5 : 3).minimumScaleFactor(0.75)
+                    .foregroundColor(ink).lineLimit(family == .systemSmall ? 5 : 3).minimumScaleFactor(0.75)
                 Spacer(minLength: 0)
                 HStack {
-                    Text(e.ayah.ref).font(.system(size: 10, weight: .semibold)).foregroundColor(.white.opacity(0.75))
+                    Text(e.ayah.ref).font(.system(size: 10, weight: .semibold)).foregroundColor(ink.opacity(0.75))
                     Spacer()
                     if family != .systemSmall { Text("Tawakkaltu ‘ala Allah 🤲").font(.system(size: 10, weight: .heavy)).foregroundColor(mint) }
                 }

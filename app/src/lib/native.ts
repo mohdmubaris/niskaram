@@ -8,6 +8,7 @@ import { CHECK_QUOTES, MORNING_MESSAGES, pickForDay, SHUKR_MESSAGES } from '../d
 import type { AppInfo, DayLog } from './types'
 import type { Weather } from './weather'
 import { APP_NAME } from './brand'
+import type { WidgetTheme } from './widgetTheme'
 
 export interface LockRules {
   enabled: boolean
@@ -224,7 +225,7 @@ export async function scheduleNotifications(place: Place, s: PrayerSettings, lan
 }
 
 /** Data for all home-screen widgets (Android reads it from SharedPreferences "CapacitorStorage"). */
-export async function pushWidgetData(place: Place, s: PrayerSettings, lang: Lang, log: DayLog, weather: Weather | null, live: LiveOpts = { on: true, lead: 10, prayers: [...PRAYERS] }) {
+export async function pushWidgetData(place: Place, s: PrayerSettings, lang: Lang, log: DayLog, weather: Weather | null, live: LiveOpts = { on: true, lead: 10, prayers: [...PRAYERS] }, theme?: WidgetTheme) {
   if (platform === 'web') return
   const t = getTimes(place, s)
   const ayah = ayahForToday()
@@ -246,6 +247,8 @@ export async function pushWidgetData(place: Place, s: PrayerSettings, lang: Lang
     lng: place.lng,
     /** iPhone: the prayer Live Activity (Dynamic Island + lock screen) and when it shows */
     live: live.on,
+    /** the app's look, so the widgets match it */
+    theme: theme || null,
     liveLead: live.lead,
     livePrayers: live.prayers,
     ...(platform === 'ios' ? { lid: liveDevice().id, lkey: liveDevice().key, lurl: LIVE_URL } : {}),
