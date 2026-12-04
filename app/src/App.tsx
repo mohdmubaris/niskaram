@@ -96,7 +96,8 @@ function Shell() {
           <Route path="/duas" element={<Duas />} />
           <Route path="/family" element={<FamilyPage />} />
           <Route path="/more" element={<More />} />
-          <Route path="/manage" element={<Admin />} />
+          {/* The owner's dashboard: website only (type /#/manage), never linked or opened in the phone apps */}
+          <Route path="/manage" element={isNative ? <Navigate to="/" replace /> : <Admin />} />
           {/* old admin address no longer opens the dashboard */}
           <Route path="/admin" element={<Navigate to="/" replace />} />
           <Route path="/signin" element={<Navigate to="/" replace />} />

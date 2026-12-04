@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Icon, Sheet, toast } from '../components/ui'
 import { ACCENTS, useApp } from '../lib/app'
 import { APP_NAME } from '../lib/brand'
@@ -38,7 +37,7 @@ const SKINS: { id: 'classic' | 'black' | 'golden'; label: string; bg: string; he
 export function More() {
   const t = useT()
   const { lang, setLang } = useLang()
-  const { user, prefs, setPrefs, place, content, isAdmin } = useApp()
+  const { user, prefs, setPrefs, place, content } = useApp()
   const [locOpen, setLocOpen] = useState(false)
   const [name, setName] = useState(user?.name || '')
   if (!user) return null
@@ -174,7 +173,6 @@ export function More() {
       </div>
       </div>
 
-      {isAdmin && <Link to="/manage" className="btn ghost" style={{ textDecoration: 'none' }}>🛠️ {t('admin')}</Link>}
       <button className="btn danger" onClick={() => store.signOut()}>{t('signOut')}</button>
       {store.cloud && (
         <button className="link-btn center" style={{ color: 'var(--danger, #d14343)', alignSelf: 'center' }} onClick={async () => {
