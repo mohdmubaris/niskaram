@@ -3,6 +3,11 @@ import Capacitor
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // Dynamic Island: refresh after "✓ Prayed" is tapped on it, and whenever the app comes to the front.
+        PrayerLive.onMark = { if #available(iOS 16.2, *) { await LiveActivityController.syncNow() } }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            LiveActivityController.sync()
+        }
         return true
     }
 

@@ -6,7 +6,7 @@ import { APP_NAME } from '../lib/brand'
 import { LANGS, useLang, useT } from '../lib/i18n'
 import { autoMadhab, autoMethod, METHOD_LABELS, type MethodKey } from '../lib/prayer'
 import { isNative, store } from '../lib/store'
-import { requestNotifications } from '../lib/native'
+import { platform, requestNotifications } from '../lib/native'
 import { enablePush } from '../lib/push'
 import { previewAdhan } from '../lib/adhan'
 import { play } from '../lib/sfx'
@@ -134,6 +134,12 @@ export function More() {
           <button type="button" className="icon-btn" aria-label="Play the adhan" onClick={(e) => { e.preventDefault(); previewAdhan() }}>▶</button>
           <input type="checkbox" className="switch" checked={prefs.adhanOn !== false} onChange={(e) => setPrefs({ adhanOn: e.target.checked })} />
         </label>
+        {platform === 'ios' && (
+          <label className="list-item" style={{ cursor: 'pointer' }}><span>🏝️</span>
+            <div className="grow"><b>Dynamic Island countdown</b><p className="faint">The next prayer counts down at the top of your iPhone and on the lock screen, with a “Prayed” button at adhan time</p></div>
+            <input type="checkbox" className="switch" checked={prefs.liveActivity !== false} onChange={(e) => setPrefs({ liveActivity: e.target.checked })} />
+          </label>
+        )}
         <label className="list-item"><Icon.bell /><b className="grow">{t('reminder')}</b>
           <select className="input" style={{ width: 'auto', height: 40 }} value={prefs.reminderMin} onChange={(e) => setPrefs({ reminderMin: Number(e.target.value) })}>{[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m ? `${m} ${t('minutes')}` : 'Off'}</option>)}</select>
         </label>

@@ -3,7 +3,7 @@
 #  - App.entitlements (App Group shared with the extensions; Family Controls for Screen Time)
 #  - ScreenTimePlugin.swift + Shared/ScreenTimeShared.swift in the app
 #  - extensions, embedded in the app:
-#      SalahMateWidget  - home-screen + lock-screen widgets
+#      SalahMateWidget  - home-screen + lock-screen widgets + the Dynamic Island prayer Live Activity
 #      SalahMateMonitor - Screen Time: locks/unlocks apps at prayer times while the app is closed
 #      SalahMateShield  - Screen Time: the "Time for salah" screen shown on a locked app
 # Safe to run more than once. Run from app/ios/App:  ruby ../scripts/setup_ios.rb
@@ -32,7 +32,13 @@ if File.exist?('App/adhan.wav') && !app_group.files.any? { |f| f.path == 'adhan.
   app.resources_build_phase.add_file_reference(app_group.new_reference('adhan.wav'))
   puts 'Added adhan.wav'
 end
-app.build_configurations.each { |c| c.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'App/App.entitlements' }
+app.build_configurations.each do |c|
+  c.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'App/App.entitlements'
+  # ActivityKit (Live Activities) only exists from iOS 16.1; weak-link it so the app still opens on 16.0
+  flags = Array(c.build_settings['OTHER_LDFLAGS'] || ['$(inherited)'])
+  flags += ['-weak_framework', 'ActivityKit'] unless flags.include?('ActivityKit')
+  c.build_settings['OTHER_LDFLAGS'] = flags
+end
 unless app_group.files.any? { |f| f.path == 'PrivacyInfo.xcprivacy' }
   app.resources_build_phase.add_file_reference(app_group.new_reference('PrivacyInfo.xcprivacy'))
   puts 'Added PrivacyInfo.xcprivacy'
@@ -50,13 +56,19 @@ shared_group = proj.main_group.children.find { |g| g.respond_to?(:path) && g.pat
 shared_ref = file_in(shared_group, 'ScreenTimeShared.swift')
 app.add_file_references([shared_ref]) unless app.source_build_phase.files_references.include?(shared_ref)
 
+# Dynamic Island / lock-screen Live Activity: shared model + app-side controller
+live_ref = file_in(shared_group, 'PrayerLiveShared.swift')
+app.add_file_references([live_ref]) unless app.source_build_phase.files_references.include?(live_ref)
+live_ctl = file_in(app_group, 'LiveActivity.swift')
+app.add_file_references([live_ctl]) unless app.source_build_phase.files_references.include?(live_ctl)
+
 embed = app.copy_files_build_phases.find { |p| p.name == 'Embed Foundation Extensions' } ||
         app.new_copy_files_build_phase('Embed Foundation Extensions')
 embed.symbol_dst_subfolder_spec = :plug_ins
 
-def add_extension(proj, app, embed, name, bundle_id, sources, frameworks, extra_refs = [])
+def add_extension(proj, app, embed, name, bundle_id, sources, frameworks, extra_refs = [], min_ios = '16.0')
   return if proj.targets.any? { |t| t.name == name }
-  t = proj.new_target(:app_extension, name, :ios, '16.0')
+  t = proj.new_target(:app_extension, name, :ios, min_ios)
   group = proj.main_group.new_group(name, name)
   t.add_file_references(sources.map { |s| group.new_reference(s) } + extra_refs)
   t.resources_build_phase.add_file_reference(group.new_reference('PrivacyInfo.xcprivacy'))
@@ -71,7 +83,7 @@ def add_extension(proj, app, embed, name, bundle_id, sources, frameworks, extra_
     s['CODE_SIGN_ENTITLEMENTS'] = "#{name}/#{name}.entitlements"
     s['SWIFT_VERSION'] = '5.0'
     s['TARGETED_DEVICE_FAMILY'] = '1,2'
-    s['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
+    s['IPHONEOS_DEPLOYMENT_TARGET'] = min_ios
     s['MARKETING_VERSION'] = VERSION
     s['CURRENT_PROJECT_VERSION'] = BUILD
     s['SKIP_INSTALL'] = 'YES'
@@ -85,7 +97,8 @@ def add_extension(proj, app, embed, name, bundle_id, sources, frameworks, extra_
   puts "Added #{name} extension"
 end
 
-add_extension(proj, app, embed, 'SalahMateWidget', 'app.niskaram.widget', ['SalahMateWidget.swift'], %w[WidgetKit SwiftUI])
+# Live Activities need iOS 16.2, so the widget extension targets 16.2 (the app itself still runs on 16.0)
+add_extension(proj, app, embed, 'SalahMateWidget', 'app.niskaram.widget', ['SalahMateWidget.swift', 'PrayerLiveActivity.swift'], %w[WidgetKit SwiftUI ActivityKit AppIntents], [live_ref], '16.2')
 if SCREENTIME
   add_extension(proj, app, embed, 'SalahMateMonitor', 'app.niskaram.monitor', ['SalahMonitor.swift'], %w[DeviceActivity ManagedSettings FamilyControls], [shared_ref])
   add_extension(proj, app, embed, 'SalahMateShield', 'app.niskaram.shield', ['SalahShield.swift'], %w[ManagedSettings ManagedSettingsUI])

@@ -288,5 +288,8 @@ struct SalahMateWidget: Widget {
 
 @main
 struct SalahMateWidgets: WidgetBundle {
-    var body: some Widget { SalahMateWidget() }
+    var body: some Widget {
+        SalahMateWidget()
+        SalahMateLiveActivity()
+    }
 }

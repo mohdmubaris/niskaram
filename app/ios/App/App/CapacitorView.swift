@@ -30,7 +30,8 @@ public class WidgetBridgePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "WidgetBridgePlugin"
     public let jsName = "WidgetBridge"
     public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "setData", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "setData", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "takeMarks", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func setData(_ call: CAPPluginCall) {
@@ -38,6 +39,12 @@ public class WidgetBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         UserDefaults(suiteName: WidgetStore.group)?.set(json, forKey: WidgetStore.key)
         UserDefaults.standard.set(json, forKey: WidgetStore.key)
         if #available(iOS 14.0, *) { WidgetCenter.shared.reloadAllTimelines() }
+        LiveActivityController.sync()
         call.resolve()
+    }
+
+    /// Prayers marked with "✓ Prayed" on the Dynamic Island while the app was closed.
+    @objc func takeMarks(_ call: CAPPluginCall) {
+        call.resolve(["marks": PrayerLive.takePending()])
     }
 }

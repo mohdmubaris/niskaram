@@ -47,7 +47,19 @@ export const ScreenTime = registerPlugin<{
 }>('ScreenTime')
 
 /** iPhone only: hands widget data to the home-screen / lock-screen widgets (App Group). */
-const WidgetBridge = registerPlugin<{ setData(o: { json: string }): Promise<void> }>('WidgetBridge')
+const WidgetBridge = registerPlugin<{
+  setData(o: { json: string }): Promise<void>
+  takeMarks(): Promise<{ marks: { day: string; key: string }[] }>
+}>('WidgetBridge')
+
+/** iPhone: prayers marked with "✓ Prayed" on the Dynamic Island while the app was closed. */
+export async function takeLiveMarks(): Promise<{ day: string; key: Prayer }[]> {
+  if (platform !== 'ios') return []
+  try {
+    const { marks } = await WidgetBridge.takeMarks()
+    return (marks || []).filter((m) => (PRAYERS as readonly string[]).includes(m.key)) as { day: string; key: Prayer }[]
+  } catch { return [] }
+}
 
 export async function notificationPermission(): Promise<boolean> {
   try {
@@ -161,7 +173,7 @@ export async function scheduleNotifications(place: Place, s: PrayerSettings, lan
 }
 
 /** Data for all home-screen widgets (Android reads it from SharedPreferences "CapacitorStorage"). */
-export async function pushWidgetData(place: Place, s: PrayerSettings, lang: Lang, log: DayLog, weather: Weather | null) {
+export async function pushWidgetData(place: Place, s: PrayerSettings, lang: Lang, log: DayLog, weather: Weather | null, live = true) {
   if (platform === 'web') return
   const t = getTimes(place, s)
   const ayah = ayahForToday()
@@ -181,6 +193,8 @@ export async function pushWidgetData(place: Place, s: PrayerSettings, lang: Lang
     updated: Date.now(),
     lat: place.lat,
     lng: place.lng,
+    /** iPhone: show the prayer Live Activity (Dynamic Island + lock screen) */
+    live,
     // The next 7 days of prayer times, so iPhone widgets keep counting down without opening the app.
     days: Array.from({ length: 7 }, (_, i) => {
       const d = new Date(); d.setDate(d.getDate() + i); d.setHours(12, 0, 0, 0)
