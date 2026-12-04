@@ -4,12 +4,12 @@
  */
 import { Capacitor } from '@capacitor/core'
 import {
-  browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, GoogleAuthProvider,
+  browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, deleteUser, GoogleAuthProvider,
   OAuthProvider, onAuthStateChanged, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword,
   signInWithCredential, signInWithPopup, signOut as fbSignOut, updateProfile as fbUpdateProfile,
 } from 'firebase/auth'
 import {
-  addDoc, arrayRemove, arrayUnion, collection, doc, documentId, getCountFromServer, getDoc, getDocs, limit, onSnapshot,
+  addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, documentId, getCountFromServer, getDoc, getDocs, limit, onSnapshot,
   orderBy, query, setDoc, updateDoc, where,
 } from 'firebase/firestore'
 import { auth, cloudEnabled, fdb } from './firebase'
@@ -22,7 +22,8 @@ import type { Presence, Activity, AppContent, Controls, DayLog, Family, Nudge, N
 type Unsub = () => void
 const AVATARS = ['🌙', '🌿', '⭐', '🌸', '🕌', '🌼', '🍃', '☀️']
 const randomAvatar = () => AVATARS[Math.floor(Math.random() * AVATARS.length)]
-const makeCode = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('')
+// Invite codes come from the secure random generator (32 symbols, so no modulo bias).
+const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('')
 
 export const isNative = Capacitor.isNativePlatform() || navigator.userAgent.includes('Electron')
 
@@ -175,6 +176,25 @@ export const store = {
     if (provider === 'apple') { (p as OAuthProvider).addScope('email'); (p as OAuthProvider).addScope('name') }
     await setPersistence(auth, browserLocalPersistence)
     await signInWithPopup(auth, p)
+  },
+
+  /**
+   * Delete my account: salah history, device tokens, usage record, profile and the sign-in itself.
+   * Leaves the family first. Firebase may ask to sign in again first (auth/requires-recent-login).
+   */
+  async deleteAccount(me: Profile) {
+    if (!(cloudEnabled && fdb && auth?.currentUser)) throw new Error('needs-cloud')
+    const u = auth.currentUser
+    if (u.uid !== me.uid) throw new Error('auth/invalid-user-token')
+    if (me.familyId) await store.leaveFamily(me).catch(() => {})
+    const [days, tokens] = await Promise.all([
+      getDocs(collection(fdb, 'users', me.uid, 'days')),
+      getDocs(collection(fdb, 'users', me.uid, 'tokens')).catch(() => null),
+    ])
+    await Promise.all([...days.docs, ...(tokens?.docs || [])].map((d) => deleteDoc(d.ref)))
+    await deleteDoc(doc(fdb, 'presence', me.uid)).catch(() => {})
+    await deleteDoc(doc(fdb, 'users', me.uid))
+    await deleteUser(u)
   },
 
   async resetPassword(email: string) {
@@ -332,6 +352,8 @@ export const store = {
       const c = await getDoc(doc(fdb, 'familyCodes', code))
       if (!c.exists()) throw new Error('family/not-found')
       const fid = (c.data() as { familyId: string }).familyId
+      // The rules let you add yourself to a family only after saving the invite code you were given.
+      await updateDoc(doc(fdb, 'users', me.uid), { joinCode: code })
       await updateDoc(doc(fdb, 'families', fid), { members: arrayUnion(me.uid) })
       await updateDoc(doc(fdb, 'users', me.uid), { familyId: fid, role, relation })
       return
@@ -523,7 +545,9 @@ export const store = {
     if (cloudEnabled && fdb) {
       try { return (await getDoc(doc(fdb, 'admins', uid))).exists() } catch { return false }
     }
-    return true // demo mode: the person testing on this device is the owner
+    // Demo mode (no cloud keys): only a local development/demo build treats the tester as owner.
+    // A real build that somehow lost its keys must never show the admin dashboard to everyone.
+    return import.meta.env.DEV || import.meta.env.MODE === 'demo'
   },
 
   async listUsers(): Promise<Profile[]> {

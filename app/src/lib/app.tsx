@@ -84,8 +84,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => store.onUser((u) => { setUser(u); setAuthReady(true) }), [])
   useEffect(() => store.watchContent(setContent), [])
   useEffect(() => {
-    if (!user) { setIsAdmin(false); return }
-    store.isAdmin(user.uid).then(setIsAdmin)
+    setIsAdmin(false) // never carry admin over from a previous account
+    if (!user) return
+    let live = true
+    store.isAdmin(user.uid).then((a) => { if (live) setIsAdmin(a) })
+    return () => { live = false }
   }, [user?.uid]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

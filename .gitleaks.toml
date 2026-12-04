@@ -1,0 +1,14 @@
+# Gitleaks config. These files hold Firebase *client* config, which is public by design
+# (access is enforced by Firestore rules and Auth), and the documented public test signing key.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Public Firebase client config and the test-only Android signing key"
+paths = [
+  '''app/\.env\.production''',
+  '''app/android/app/google-services\.json''',
+  '''app/ios/App/App/GoogleService-Info\.plist''',
+  '''app/android/app/salahmate-test\.p12''',
+  '''app/ios/App/App/Info\.plist''',
+]

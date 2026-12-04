@@ -71,7 +71,7 @@ export function More() {
         <div className="row"><Icon.heart /><h2 style={{ color: '#fff' }}>{t('donate')}</h2></div>
         <p style={{ marginTop: 8, opacity: 0.92, fontSize: 14 }}>{t('donateBody')}</p>
         {content.donationNote && <p style={{ marginTop: 6, opacity: 0.92, fontSize: 13, fontWeight: 600 }}>{content.donationNote}</p>}
-        {content.donationUrl
+        {content.donationUrl && /^https:\/\//i.test(content.donationUrl)
           ? <a className="btn accent" style={{ marginTop: 14, textDecoration: 'none' }} href={content.donationUrl} target="_blank" rel="noreferrer">🤲 {content.donationLabel || 'Donate'}</a>
           : <p className="chip glass" style={{ marginTop: 12 }}>{t('donateSoon')}</p>}
       </div>
@@ -146,7 +146,19 @@ export function More() {
 
       {isAdmin && <Link to="/manage" className="btn ghost" style={{ textDecoration: 'none' }}>🛠️ {t('admin')}</Link>}
       <button className="btn danger" onClick={() => store.signOut()}>{t('signOut')}</button>
-      <p className="faint center">{t('about')}<br />v{__APP_VERSION__}{store.cloud ? '' : ' · demo mode'}</p>
+      {store.cloud && (
+        <button className="link-btn center" style={{ color: 'var(--danger, #d14343)', alignSelf: 'center' }} onClick={async () => {
+          if (user.role === 'child' && user.familyId) { toast('Please ask your parent first. They can remove you from the family.'); return }
+          if (!confirm('Delete your account? Your salah history, points and profile will be removed for good. This can’t be undone.')) return
+          if (!confirm('Are you sure? Tap OK to delete everything now.')) return
+          try { await store.deleteAccount(user); toast('Your account was deleted. May Allah accept from you 🤍') }
+          catch (e) {
+            const code = (e as { code?: string }).code
+            toast(code === 'auth/requires-recent-login' ? 'For safety, please sign out, sign in again, then delete.' : 'Couldn’t delete right now. Please try again.')
+          }
+        }}>Delete my account</button>
+      )}
+      <p className="faint center">{t('about')}<br />v{__APP_VERSION__}{store.cloud ? '' : ' · demo mode'}<br /><span style={{ fontSize: 11, userSelect: 'all' }}>Account ID: {user.uid}</span></p>
 
       <Sheet open={locOpen} onClose={() => setLocOpen(false)}>
         <h2 style={{ marginBottom: 14 }}>{t('location')}</h2>

@@ -119,7 +119,7 @@ export function AuthPage({ initial = 'signup' }: { initial?: 'signin' | 'signup'
         )}
         <label className="field"><span>{t('email')}</span><input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required /></label>
         {mode !== 'forgot' && (
-          <label className="field"><span>{t('password')}</span><input className="input" type="password" minLength={6} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required /></label>
+          <label className="field"><span>{t('password')}</span><input className="input" type="password" minLength={mode === 'signup' ? 8 : 6} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required /></label>
         )}
         {mode !== 'forgot' && (
           <div className="row between">
