@@ -189,3 +189,16 @@ export interface Presence {
   version?: string
   months?: string[] // 'YYYY-MM' the user was active
 }
+
+/** One entry in the in-app notification centre (users/{uid}/inbox). */
+export interface InboxItem {
+  id: string
+  /** nudge | request | info | badge | prayer | system */
+  kind: string
+  title: string
+  body?: string
+  /** in-app route to open, e.g. "/family" */
+  link?: string
+  at: number
+  read: boolean
+}

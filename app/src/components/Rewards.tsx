@@ -40,6 +40,8 @@ export function RewardsHost() {
   const showRewards = prefs.rewardsOn !== false
   const showRef = useRef(showRewards)
   showRef.current = showRewards
+  const userRef = useRef<string | null>(null)
+  userRef.current = user?.uid || null
   useEffect(() => {
     if (!user?.familyId) { setPointsEnabled(true); return }
     return store.watchControls(user.familyId, (c) => setPointsEnabled(c[FAMILY_SETTINGS]?.pointsOn !== false))
@@ -48,6 +50,11 @@ export function RewardsHost() {
   useEffect(() => {
     const on = (e: Event) => {
       const { delta, badges } = (e as CustomEvent<{ delta: number; badges: string[] }>).detail
+      // New badges also go to the notification centre (kept even when pop-ups are off).
+      if (badges.length && userRef.current) {
+        const names = badges.map((b) => badgeById(b)?.name).filter(Boolean).slice(0, 3).join(', ')
+        store.addInbox(userRef.current, { kind: 'badge', title: badges.length > 1 ? `🏅 ${badges.length} new badges` : '🏅 New badge earned', body: `${names}. MashaAllah, keep going!`, link: '/progress' }).catch(() => {})
+      }
       if (!showRef.current) return // points & badges switched off: keep counting quietly
       play(badges.length ? 'badge' : 'points')
       if (delta > 0) {

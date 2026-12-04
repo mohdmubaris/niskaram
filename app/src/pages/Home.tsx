@@ -16,6 +16,7 @@ import { getWeather, type Weather } from '../lib/weather'
 import { LocationPicker } from './Onboarding'
 import { PrayerLogCard } from '../components/PrayerLogCard'
 import { AdhkarFlow } from '../components/AdhkarFlow'
+import { InboxBell } from '../components/Inbox'
 import { DailyHabits, ExcuseCard, JumuahCard, QadaTick, SunnahFastCard, WeeklyRecap } from '../components/TodayExtras'
 import { AFTER_SALAH } from '../data/adhkar'
 import { PeriodCard, usePeriodExcuse } from '../components/PeriodTracker'
@@ -163,7 +164,10 @@ export function Home() {
           <p className="faint" style={{ fontWeight: 600 }}>{hijriDate(now, lang)}</p>
           <h1 className="greet">{greet}, {user.name.split(' ')[0]} <span className="wave">{user.avatar}</span></h1>
         </div>
-        {user.streak ? <div className="chip" title={t('streak')}>🔥 {user.streak}</div> : null}
+        <div className="row" style={{ gap: 8 }}>
+          {user.streak ? <div className="chip" title={t('streak')}>🔥 {user.streak}</div> : null}
+          <InboxBell user={user} />
+        </div>
       </div>
 
       {content.announcement && (!content.announcementUntil || content.announcementUntil > now.getTime()) && (

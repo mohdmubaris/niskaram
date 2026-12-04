@@ -23,6 +23,15 @@ async function push(uids, data) {
   const unique = [...new Set(uids.filter(Boolean))]
   const strData = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v ?? '')]))
   for (const uid of unique) {
+    // Keep a copy in the person's in-app notification centre (the bell), even with no devices.
+    await db.collection('users').doc(uid).collection('inbox').add({
+      kind: String(strData.kind || 'info').slice(0, 20),
+      title: String(strData.title || 'SalahMate').slice(0, 120),
+      body: String(strData.body || '').slice(0, 400),
+      link: '/family',
+      at: Date.now(),
+      read: false,
+    }).catch((err) => console.warn('inbox write failed', err.message))
     const snap = await db.collection('users').doc(uid).collection('tokens').get()
     if (snap.empty) continue
     const messages = snap.docs.map((d) => {

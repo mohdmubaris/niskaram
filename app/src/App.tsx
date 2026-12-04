@@ -3,6 +3,7 @@ import { HashRouter, Navigate, NavLink, Route, Routes, useLocation } from 'react
 import { Landing } from './pages/Landing'
 import { GenderStep, WelcomeSlides } from './components/Welcome'
 import { RewardsHost } from './components/Rewards'
+import { InboxHost } from './components/Inbox'
 import { Icon, Star, ToastHost } from './components/ui'
 import { AppProvider, useApp } from './lib/app'
 import { useT } from './lib/i18n'
@@ -110,6 +111,7 @@ function Shell() {
       <NudgeInbox />
       <PushBridge />
       <RewardsHost />
+      <InboxHost user={user} />
     </div>
   )
 

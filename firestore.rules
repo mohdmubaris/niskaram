@@ -64,6 +64,21 @@ service cloud.firestore {
       match /tokens/{token} {
         allow read, write: if signedIn() && request.auth.uid == uid;
       }
+      // Notification centre: the server writes family notifications here; the owner can
+      // read them, mark them read, remove them, and add their own (e.g. new badges).
+      match /inbox/{id} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+          && request.resource.data.read is bool;
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['kind', 'title', 'body', 'link', 'at', 'read'])
+          && request.resource.data.kind is string && request.resource.data.kind.size() <= 20
+          && request.resource.data.title is string && request.resource.data.title.size() <= 120
+          && request.resource.data.body is string && request.resource.data.body.size() <= 400
+          && request.resource.data.link is string && request.resource.data.link.size() <= 80
+          && request.resource.data.at is number && request.resource.data.read == false;
+      }
     }
 
     // Invite codes: look up one code you were given; listing all codes is not allowed.

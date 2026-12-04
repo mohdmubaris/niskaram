@@ -53,6 +53,8 @@ export function useAdhanAtPrayerTimes(place: Place | null, settings: PrayerSetti
           if (localStorage.getItem(key)) return
           localStorage.setItem(key, String(now))
           play()
+          const name = p.charAt(0).toUpperCase() + p.slice(1)
+          window.dispatchEvent(new CustomEvent('nk-inbox', { detail: { kind: 'prayer', title: `🕌 It’s ${name} time`, body: 'Allahu Akbar. Come to prayer, come to success.', link: '/' } }))
           return
         }
       }

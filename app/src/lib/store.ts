@@ -17,7 +17,7 @@ import { dayKey, PRAYERS, type Prayer } from './prayer'
 import { dayPoints, dayStats, mergeStats, newBadges, weekKeyOf, weekPointsFrom, type RewardsConfig, type Stats } from './rewards'
 import { uid as newId } from './uid'
 import { roleForRelation, type Relation } from './relations'
-import type { Presence, Activity, AppContent, Controls, DayLog, Family, Nudge, NudgeReply, Profile, Status, UnlockRequest } from './types'
+import type { Presence, Activity, AppContent, Controls, DayLog, Family, InboxItem, Nudge, NudgeReply, Profile, Status, UnlockRequest } from './types'
 
 type Unsub = () => void
 const AVATARS = ['🌙', '🌿', '⭐', '🌸', '🕌', '🌼', '🍃', '☀️']
@@ -191,7 +191,8 @@ export const store = {
       getDocs(collection(fdb, 'users', me.uid, 'days')),
       getDocs(collection(fdb, 'users', me.uid, 'tokens')).catch(() => null),
     ])
-    await Promise.all([...days.docs, ...(tokens?.docs || [])].map((d) => deleteDoc(d.ref)))
+    const inbox = await getDocs(collection(fdb, 'users', me.uid, 'inbox')).catch(() => null)
+    await Promise.all([...days.docs, ...(tokens?.docs || []), ...(inbox?.docs || [])].map((d) => deleteDoc(d.ref)))
     await deleteDoc(doc(fdb, 'presence', me.uid)).catch(() => {})
     await deleteDoc(doc(fdb, 'users', me.uid))
     await deleteUser(u)
@@ -473,6 +474,37 @@ export const store = {
         cb(s.docs.map((d) => ({ ...(d.data() as Nudge), id: d.id }))))
     }
     return watchLocal(() => cb(L.get<Nudge[]>('nudges.' + fid, [])))
+  },
+
+  /* ---------------- notification centre (users/{uid}/inbox) ---------------- */
+  watchInbox(uid: string, cb: (items: InboxItem[]) => void): Unsub {
+    if (cloudEnabled && fdb) {
+      return onSnapshot(query(collection(fdb, 'users', uid, 'inbox'), orderBy('at', 'desc'), limit(60)), (s) =>
+        cb(s.docs.map((d) => {
+          const v = d.data() as Omit<InboxItem, 'id' | 'at'> & { at?: unknown }
+          const at = typeof v.at === 'number' ? v.at : (v.at as { toMillis?: () => number } | undefined)?.toMillis?.() || Date.now()
+          return { ...v, id: d.id, at } as InboxItem
+        })), () => cb([]))
+    }
+    return watchLocal(() => cb(L.get<InboxItem[]>('inbox.' + uid, [])))
+  },
+
+  async addInbox(uid: string, item: Omit<InboxItem, 'id' | 'at' | 'read'>) {
+    const clean = { kind: item.kind.slice(0, 20), title: item.title.slice(0, 120), body: (item.body || '').slice(0, 400), link: (item.link || '').slice(0, 80), at: Date.now(), read: false }
+    if (cloudEnabled && fdb) { await addDoc(collection(fdb, 'users', uid, 'inbox'), clean); return }
+    L.set('inbox.' + uid, [{ ...clean, id: newId() }, ...L.get<InboxItem[]>('inbox.' + uid, [])].slice(0, 60)); emit()
+  },
+
+  async markInboxRead(uid: string, ids: string[]) {
+    if (!ids.length) return
+    if (cloudEnabled && fdb) { const db = fdb; await Promise.all(ids.map((id) => updateDoc(doc(db, 'users', uid, 'inbox', id), { read: true }).catch(() => {}))); return }
+    L.set('inbox.' + uid, L.get<InboxItem[]>('inbox.' + uid, []).map((n) => (ids.includes(n.id) ? { ...n, read: true } : n))); emit()
+  },
+
+  async removeInbox(uid: string, ids: string[]) {
+    if (!ids.length) return
+    if (cloudEnabled && fdb) { const db = fdb; await Promise.all(ids.map((id) => deleteDoc(doc(db, 'users', uid, 'inbox', id)).catch(() => {}))); return }
+    L.set('inbox.' + uid, L.get<InboxItem[]>('inbox.' + uid, []).filter((n) => !ids.includes(n.id))); emit()
   },
 
   /* ---------------- family activity ---------------- */
