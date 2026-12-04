@@ -540,7 +540,7 @@ export const store = {
       const all = L.get<UnlockRequest[]>('requests.' + fid, []).map((r) => (r.id === req.id ? { ...r, ...patch } : r))
       L.set('requests.' + fid, all); emit()
     }
-    if (approve && req.type !== 'leave') await store.setControls(fid, req.childUid, { unlockUntil: Date.now() + req.minutes * 60000, updatedBy: by })
+    if (approve && req.type !== 'leave' && req.minutes > 0) await store.setControls(fid, req.childUid, { unlockUntil: Date.now() + req.minutes * 60000, updatedBy: by })
   },
 
   /* ---------------- content & admin ---------------- */

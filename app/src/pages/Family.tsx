@@ -25,6 +25,20 @@ function ago(ms: number) {
   return h < 24 ? `${h} h ago` : new Date(ms).toLocaleDateString()
 }
 
+/**
+ * "What's happening right now?" choices on the child's lock screen. Each one tells the parents,
+ * and the app reacts: some just inform, some ask for minutes, emergency unlocks briefly at once.
+ */
+const SITUATIONS: { key: string; label: string; parent: string; minutes: number; prayerOnly?: boolean; reply: string }[] = [
+  { key: 'going', label: '🕌 On my way to pray', parent: 'is on the way to pray 🕌', minutes: 0, prayerOnly: true, reply: 'Go pray 🤍 Mark it here when you’re done and your apps unlock.' },
+  { key: 'soon', label: '⏳ I’ll pray in a few minutes', parent: 'will pray in a few minutes, asks for 10 min', minutes: 10, prayerOnly: true, reply: 'Asked your parent for 10 minutes. Don’t let the time pass 🤲' },
+  { key: 'cant', label: '🏫 Can’t pray right now (school, travel…)', parent: 'can’t pray right now (school / travel), asks for 30 min', minutes: 30, prayerOnly: true, reply: 'Told your parent. Pray as soon as you can, in sha Allah.' },
+  { key: 'homework', label: '📚 I need it for homework', parent: 'needs the phone for homework, asks for 30 min', minutes: 30, reply: 'Asked your parent for 30 minutes for homework.' },
+]
+const EMERGENCY_KEY = 'nk.emergency'
+const EMERGENCY_MIN = 5
+const EMERGENCY_GAP_H = 6
+
 /* ------------------------------------------------------------------ */
 /* Live member card                                                    */
 /* ------------------------------------------------------------------ */
@@ -268,9 +282,14 @@ export function FamilyPage() {
           <h3>🙋 {t('requests')}</h3>
           {pending.map((r) => (
             <div key={r.id} className="list-item" style={{ flexWrap: 'wrap' }}>
-              <div className="grow"><b>{r.childName}</b> {r.type === 'leave' ? 'asks to leave the family' : `wants ${r.minutes} min`}<p className="faint">{r.note || 'No message'} · {ago(r.at)}</p></div>
-              <button className="btn small" onClick={() => store.decideRequest(fam.id, r, true, user.uid).then(() => toast('Approved'))}>{t('approve')}</button>
-              <button className="btn ghost small" onClick={() => store.decideRequest(fam.id, r, false, user.uid)}>{t('deny')}</button>
+              <div className="grow"><b>{r.childName}</b> {r.type === 'leave' ? 'asks to leave the family' : r.type === 'status' ? (SITUATIONS.find((s) => s.key === r.situation)?.parent || 'sent an update') : r.type === 'emergency' ? 'used the emergency unlock (5 min)' : `wants ${r.minutes} min`}
+                <p className="faint">{r.type === 'status' || r.type === 'emergency' ? '' : `${r.note || 'No message'} · `}{ago(r.at)}</p></div>
+              {r.type === 'status' || r.type === 'emergency'
+                ? <button className="btn small" onClick={() => store.decideRequest(fam.id, r, true, user.uid).then(() => toast('Seen 👍'))}>👍 OK</button>
+                : <>
+                  <button className="btn small" onClick={() => store.decideRequest(fam.id, r, true, user.uid).then(() => toast('Approved'))}>{t('approve')}</button>
+                  <button className="btn ghost small" onClick={() => store.decideRequest(fam.id, r, false, user.uid)}>{t('deny')}</button>
+                </>}
             </div>
           ))}
         </div>
@@ -579,6 +598,11 @@ export function ChildGuard() {
   const [ctl, setCtl] = useState<Controls | null>(null)
   const [log, setLog] = useState<DayLog>({})
   const [ask, setAsk] = useState(false)
+  const [sentFor, setSentFor] = useState<{ lock: string; key: string } | null>(null)
+  // One-time emergency unlock (5 min, at most every 6 hours), kept on this phone.
+  const emergencySaved = useMemo(() => { try { return JSON.parse(localStorage.getItem(EMERGENCY_KEY) || '{}') as { at?: number; until?: number } } catch { return {} } }, [])
+  const [emergencyUntil, setEmergencyUntil] = useState(emergencySaved.until || 0)
+  const [emergencyAt, setEmergencyAt] = useState(emergencySaved.at || 0)
   const isChild = user?.role === 'child' && !!user.familyId
   const today = dayKey(now)
   useEffect(() => {
@@ -609,18 +633,18 @@ export function ChildGuard() {
   // Excused days (illness, travel, or a sister's private period) never trigger the prayer lock.
   const openWindow = log.excused ? undefined : windows.find((w) => nowMs >= w.start && nowMs < w.end && !done.includes(w.key))
   const manual = (ctl?.manualUntil || 0) > nowMs
-  const unlocked = (ctl?.unlockUntil || 0) > nowMs
+  const unlocked = Math.max(ctl?.unlockUntil || 0, emergencyUntil) > nowMs
   const active = !!ctl && !unlocked && (manual || !!openWindow)
 
   // Push rules to the Android service so locking keeps working when the app is closed.
-  const rulesKey = JSON.stringify([ctl?.blocked, ctl?.manualUntil, ctl?.unlockUntil, ctl?.prayerLock, ctl?.reason, windows.length, done.join(), !!log.excused])
+  const rulesKey = JSON.stringify([ctl?.blocked, ctl?.manualUntil, ctl?.unlockUntil, emergencyUntil, ctl?.prayerLock, ctl?.reason, windows.length, done.join(), !!log.excused])
   useEffect(() => {
     if (!isChild || (platform !== 'android' && platform !== 'ios') || !ctl) return
     const rules: LockRules = {
       enabled: !!(ctl.prayerLock || (ctl.manualUntil || 0) > Date.now()),
       blocked: ctl.blocked || [],
       manualUntil: ctl.manualUntil || 0,
-      unlockUntil: ctl.unlockUntil || 0,
+      unlockUntil: Math.max(ctl.unlockUntil || 0, emergencyUntil),
       windows: log.excused ? [] : windows.map(({ start, end, key }) => ({ start, end, key })),
       done,
       reason: (ctl.manualUntil || 0) > Date.now() ? (ctl.reason || t('lockReasonBreak')) : t('lockReasonSalah'),
@@ -631,6 +655,25 @@ export function ChildGuard() {
 
   if (!isChild || !active || !user) return null
   const due = openWindow?.prayer
+  const lockId = manual ? `manual:${ctl?.manualUntil}` : openWindow?.key || ''
+  const sent = sentFor?.lock === lockId ? sentFor.key : ''
+  const sentMsg = sent ? SITUATIONS.find((s) => s.key === sent)?.reply : ''
+  const canEmergency = nowMs - emergencyAt > EMERGENCY_GAP_H * 3600000
+  const tell = async (key: string) => {
+    const s = SITUATIONS.find((x) => x.key === key)!
+    setSentFor({ lock: lockId, key })
+    try {
+      await store.requestUnlock(user.familyId!, { childUid: user.uid, childName: user.name, minutes: s.minutes, note: s.label.replace(/^\S+\s/, ''), type: s.minutes ? 'unlock' : 'status', situation: key })
+      toast('Sent to your parent 🤍')
+    } catch { setSentFor(null); toast('Couldn’t send. Check your connection.') }
+  }
+  const emergency = async () => {
+    if (!canEmergency || !confirm(`Unlock for ${EMERGENCY_MIN} minutes for an emergency? Your parent will be told.`)) return
+    const until = Date.now() + EMERGENCY_MIN * 60000
+    localStorage.setItem(EMERGENCY_KEY, JSON.stringify({ at: Date.now(), until }))
+    setEmergencyUntil(until); setEmergencyAt(Date.now())
+    store.requestUnlock(user.familyId!, { childUid: user.uid, childName: user.name, minutes: 0, note: 'Emergency unlock', type: 'emergency', situation: 'emergency' }).catch(() => {})
+  }
   const until = manual ? ctl!.manualUntil! : openWindow?.end || 0
   return (
     <div className="lock-screen">
@@ -638,9 +681,16 @@ export function ChildGuard() {
         <Star size={110} className="star-spin" />
         <h1 style={{ color: '#fff', marginTop: 16 }}>{manual ? (ctl?.reason || t('lockReasonBreak')) : `${t('lockReasonSalah')}: ${t(due!)}`}</h1>
         {manual && <div style={{ fontSize: 52, fontWeight: 800, fontVariantNumeric: 'tabular-nums', marginTop: 8 }}>{fmtCountdown(until - nowMs)}</div>}
-        <p style={{ opacity: 0.85, marginTop: 8 }}>{manual ? 'Your parent set a screen break.' : 'Pray, then log it here to unlock your apps.'}</p>
+        <p style={{ opacity: 0.85, marginTop: 8 }}>{sentMsg || (manual ? 'Your parent set a screen break.' : 'Pray, then log it here to unlock your apps.')}</p>
         <div className="stack" style={{ marginTop: 20 }}>
           {due && !manual && <button className="btn accent" onClick={() => store.setStatus(user.uid, today, due, 'prayed', user)}>✅ I’ve prayed {t(due)}</button>}
+          <p style={{ fontSize: 13, opacity: 0.8, marginTop: 6 }}>What’s happening right now?</p>
+          <div className="lock-situations">
+            {SITUATIONS.filter((s) => !s.prayerOnly || (due && !manual)).map((s) => (
+              <button key={s.key} className={`lock-sit ${sent === s.key ? 'on' : ''}`} disabled={sent === s.key} onClick={() => tell(s.key)}>{s.label}</button>
+            ))}
+            <button className="lock-sit sos" disabled={!canEmergency} onClick={emergency}>🆘 Emergency ({EMERGENCY_MIN} min){canEmergency ? '' : ' · used'}</button>
+          </div>
           <button className="btn ghost" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }} onClick={() => setAsk(true)}>🙋 {t('askUnlock')}</button>
         </div>
         <p className="arabic" style={{ color: 'var(--accent-200)', fontSize: 22, marginTop: 20 }}>إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا</p>

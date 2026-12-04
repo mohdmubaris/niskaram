@@ -1739,3 +1739,14 @@ body::after {
 }
 /* calendar shown inside a sheet (a family member's salah days) */
 .pcal-bare { padding: 0; }
+
+/* lock screen: "what's happening right now?" choices */
+.lock-situations { display: grid; gap: 8px; }
+.lock-sit { padding: 12px 14px; border-radius: 16px; text-align: start; font-weight: 700; font-size: 14.5px; color: #fff;
+  background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.16); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background 0.2s, transform 0.15s, opacity 0.2s; }
+.lock-sit:active { transform: scale(0.97); }
+.lock-sit.on { background: rgba(244, 210, 122, 0.25); border-color: rgba(244, 210, 122, 0.7); }
+.lock-sit.on::after { content: '  ✓ sent'; font-size: 12px; opacity: 0.85; }
+.lock-sit:disabled:not(.on) { opacity: 0.45; }
+.lock-sit.on:disabled { opacity: 1; }
+.lock-sit.sos { background: rgba(224, 80, 90, 0.18); border-color: rgba(224, 80, 90, 0.45); }

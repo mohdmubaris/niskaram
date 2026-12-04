@@ -87,6 +87,16 @@ exports.onUnlockRequest = onDocumentCreated('families/{fid}/requests/{id}', asyn
   const r = e.data.data()
   const { people } = await family(e.params.fid)
   const parents = people.filter((p) => p.uid !== r.childUid && p.role !== 'child').map((p) => p.uid)
+  // Lock-screen situation updates and emergencies are just information (no Allow buttons).
+  if (r.type === 'status' || r.type === 'emergency') {
+    const STATUS = { going: '🕌 is on the way to pray', emergency: '🆘 used the emergency unlock (5 min)' }
+    await push(parents, {
+      kind: 'info', fid: e.params.fid, id: e.params.id,
+      title: `${r.childName} ${STATUS[r.situation] || 'sent an update'}`,
+      body: r.type === 'emergency' ? 'Their apps are open for 5 minutes. You may want to check in.' : 'Their apps stay locked until the prayer is marked.',
+    })
+    return
+  }
   await push(parents, {
     kind: 'request', fid: e.params.fid, id: e.params.id,
     title: r.type === 'leave' ? `🔐 ${r.childName} asks to leave the family` : `🙏 ${r.childName} asks for ${r.minutes} minutes`,
@@ -98,6 +108,8 @@ exports.onUnlockRequest = onDocumentCreated('families/{fid}/requests/{id}', asyn
 exports.onUnlockDecision = onDocumentUpdated('families/{fid}/requests/{id}', async (e) => {
   const before = e.data.before.data(), r = e.data.after.data()
   if (before.status !== 'pending' || r.status === 'pending') return
+  // A parent tapping "OK" on a status update or emergency needs no message back.
+  if (r.type === 'status' || r.type === 'emergency') return
   await push([r.childUid], {
     kind: 'info', fid: e.params.fid, id: e.params.id,
     title: r.type === 'leave' ? (r.status === 'approved' ? '✅ You may leave the family' : '✋ Your parent said not now')

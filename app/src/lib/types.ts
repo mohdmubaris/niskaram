@@ -129,8 +129,12 @@ export interface UnlockRequest {
   minutes: number
   note: string
   status: 'pending' | 'approved' | 'denied'
-  /** 'leave' = a child asking to leave the family (doc id leave_<uid>) */
-  type?: 'unlock' | 'leave'
+  /** 'leave' = a child asking to leave the family (doc id leave_<uid>);
+   *  'status' = the child telling their situation from the lock screen (no unlock needed);
+   *  'emergency' = the child used the one-time emergency unlock (parents are told) */
+  type?: 'unlock' | 'leave' | 'status' | 'emergency'
+  /** lock-screen situation key: going, soon, cant, homework, emergency */
+  situation?: string
   at: number
   decidedBy?: string
   decidedAt?: number
