@@ -243,6 +243,7 @@ export function Home() {
         {(log.shukr || []).slice(-3).map((s, i) => <p key={i} className="shukr-item">🤲 {s}</p>)}
       </div>
 
+      <Link to="/duas?tab=quran" className="card soft tight row" style={{ textDecoration: 'none', color: 'inherit' }}><span style={{ fontSize: 22 }}>📖</span><b className="grow">Read Qur’an · with tajweed colours</b><span className="flip">›</span></Link>
       {user.familyId && <Link to="/family" className="card soft tight row" style={{ textDecoration: 'none', color: 'inherit' }}><span style={{ fontSize: 22 }}>👨‍👩‍👧</span><b className="grow">{t('familyNow')}</b><span className="flip">›</span></Link>}
       </div>
       </div>

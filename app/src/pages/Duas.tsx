@@ -7,11 +7,13 @@ import type { Prayer } from '../lib/prayer'
 import { AdhkarFlow } from '../components/AdhkarFlow'
 import { MOODS, type Mood } from '../data/adhkar'
 import { haptic } from '../lib/haptics'
+import { lazy, Suspense } from 'react'
+const QuranReader = lazy(() => import('../components/QuranReader').then((m) => ({ default: m.QuranReader })))
 
 export function Duas() {
   const t = useT()
   const { content } = useApp()
-  const [tab, setTab] = useState<'feel' | 'duas' | 'guide' | 'wudu'>('feel')
+  const [tab, setTab] = useState<'feel' | 'quran' | 'duas' | 'guide' | 'wudu'>(() => (location.hash.includes('quran') ? 'quran' : 'feel'))
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<string>('All')
   const [favs, setFavs] = useState<string[]>(() => JSON.parse(localStorage.getItem('nk.favs') || '[]'))
@@ -30,12 +32,14 @@ export function Duas() {
       <div className="page-head"><h1>{t('duas')}</h1></div>
       <div className="seg">
         <button className={tab === 'feel' ? 'on' : ''} onClick={() => setTab('feel')}>How I feel</button>
+        <button className={tab === 'quran' ? 'on' : ''} onClick={() => setTab('quran')}>Qur’an</button>
         <button className={tab === 'duas' ? 'on' : ''} onClick={() => setTab('duas')}>{t('duas')}</button>
         <button className={tab === 'guide' ? 'on' : ''} onClick={() => setTab('guide')}>{t('guide')}</button>
         <button className={tab === 'wudu' ? 'on' : ''} onClick={() => setTab('wudu')}>{t('wudu')}</button>
       </div>
 
       {tab === 'feel' && <MoodReset />}
+      {tab === 'quran' && <Suspense fallback={<div className="card soft faint">Opening the Qur’an…</div>}><QuranReader /></Suspense>}
 
       {tab === 'duas' && (
         <>
