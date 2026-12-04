@@ -1980,3 +1980,9 @@ body::after {
 .qr-save.busy i { position: absolute; left: 0; bottom: 0; top: 0; width: var(--p); background: color-mix(in srgb, var(--accent) 40%, transparent); transition: width 0.2s; }
 .qr-save.busy span { position: relative; }
 .qr-caret { font-size: 11px; color: var(--text-2); margin-inline-start: 3px; pointer-events: none; }
+
+/* Like a native app: no text selection / copy menu on buttons, titles or pages.
+   Typing fields stay selectable, and so does anything marked .selectable. */
+html, body, #root { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable='true'], .selectable, .selectable * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img, svg { -webkit-user-drag: none; }
