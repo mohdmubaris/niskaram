@@ -24,6 +24,9 @@ function useHeading() {
   const [mode, setMode] = useState<Mode>('starting')
   const [heading, setHeading] = useState<number | null>(null)
   const [accuracy, setAccuracy] = useState<number | null>(null)
+  const [stale, setStale] = useState(false)
+  const [raw, setRaw] = useState<number | null>(null)
+  const lastAt = useRef(0)
   const target = useRef<number | null>(null)
   const shown = useRef<number | null>(null)
   const off = useRef<(() => void) | null>(null)
@@ -38,7 +41,9 @@ function useHeading() {
       got = true
       const now = performance.now()
       const dt = Math.min(200, Math.max(1, now - last)); last = now
+      lastAt.current = now
       target.current = norm(h)
+      setRaw(target.current)
       if (shown.current === null) { shown.current = target.current; setHeading(shown.current); setMode('live'); return }
       const d = delta(shown.current, target.current)
       const tau = Math.abs(d) > 25 ? 40 : Math.abs(d) > 8 ? 70 : 120
@@ -62,8 +67,12 @@ function useHeading() {
     if (hasAbs) window.addEventListener('deviceorientationabsolute', onAbs)
     window.addEventListener('deviceorientation', onRel)
     const timer = setTimeout(() => { if (!got) setMode('none') }, 3000)
+    // If the compass stops sending readings (sensor paused, app in background), never keep
+    // showing an old "facing the Qibla".
+    const watch = setInterval(() => setStale(got && performance.now() - lastAt.current > 1500), 500)
     off.current = () => {
       clearTimeout(timer)
+      clearInterval(watch)
       window.removeEventListener('deviceorientationabsolute', onAbs)
       window.removeEventListener('deviceorientation', onRel)
     }
@@ -83,13 +92,13 @@ function useHeading() {
   }
   // iPhone reports how sure it is (in degrees); over ~15° the compass needs a figure-8 wave.
   const shaky = accuracy !== null && (accuracy < 0 || accuracy > 15)
-  return { mode, heading, shaky, accuracy, start }
+  return { mode, heading, raw, stale, shaky, accuracy, start }
 }
 
 export function QiblaPage() {
   const t = useT()
   const { place } = useApp()
-  const { mode, heading, shaky, accuracy, start } = useHeading()
+  const { mode, heading, raw, stale, shaky, accuracy, start } = useHeading()
 
   // Continuous (unwrapped) rotation so the dial never spins the long way round.
   const rot = useRef(0)
@@ -98,11 +107,14 @@ export function QiblaPage() {
   const q = place ? qiblaDirection(place) : 0
   const live = mode === 'live' && heading !== null
   const turn = live ? delta(heading!, q) : 0
+  // The latest raw reading must agree too, so it never says "facing" while the dial is still catching up.
+  const rawTurn = live && raw !== null ? delta(raw, q) : 180
+  const badCompass = stale || (accuracy !== null && (accuracy < 0 || accuracy > 30))
   // Hysteresis: become "aligned" within 3°, stay aligned until 6° off, so it doesn't flicker.
   const alignedRef = useRef(false)
-  if (!live) alignedRef.current = false
-  else if (!alignedRef.current && Math.abs(turn) <= 3) alignedRef.current = true
-  else if (alignedRef.current && Math.abs(turn) > 6) alignedRef.current = false
+  if (!live || badCompass) alignedRef.current = false
+  else if (!alignedRef.current && Math.abs(turn) <= 3 && Math.abs(rawTurn) <= 4) alignedRef.current = true
+  else if (alignedRef.current && (Math.abs(turn) > 6 || Math.abs(rawTurn) > 8)) alignedRef.current = false
   const aligned = alignedRef.current
   const close = live && Math.abs(turn) < 20
   useEffect(() => { if (aligned) { haptic.success(); play('align') } }, [aligned])
@@ -142,8 +154,8 @@ export function QiblaPage() {
         <div className="q-center">
           {live ? (
             <>
-              <b>{aligned ? '✓' : `${Math.abs(Math.round(turn))}°`}</b>
-              <span>{aligned ? t('qiblaAligned') : turn < 0 ? `← ${t('turnLeft')}` : `${t('turnRight')} →`}</span>
+              <b>{aligned ? '✓' : badCompass ? '⟳' : `${Math.abs(Math.round(turn))}°`}</b>
+              <span>{aligned ? t('qiblaAligned') : stale ? 'Compass paused' : badCompass ? 'Wave your phone in a figure 8' : turn < 0 ? `← ${t('turnLeft')}` : `${t('turnRight')} →`}</span>
             </>
           ) : (
             <><b>{Math.round(q)}°</b><span>{t('fromNorth')}</span></>
@@ -158,7 +170,7 @@ export function QiblaPage() {
       </div>
       {mode === 'tap' && <button className="btn" onClick={start}>🧭 {t('enableCompass')}</button>}
       <p className="faint center">
-        {mode === 'none' ? (window.isSecureContext ? t('noCompass') : t('needHttps')) : live ? (shaky ? t('calibrate') : t('qiblaHint')) : t('qiblaHint')}
+        {mode === 'none' ? (window.isSecureContext ? t('noCompass') : t('needHttps')) : live ? (stale ? 'Compass paused. Move your phone a little to wake it up.' : shaky ? t('calibrate') : t('qiblaHint')) : t('qiblaHint')}
       </p>
       {live && (
         <p className="faint center" style={{ fontSize: 12 }}>
