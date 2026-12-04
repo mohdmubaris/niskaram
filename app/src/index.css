@@ -1643,3 +1643,97 @@ html.mini-doc body::before { display: none; }
 .pcal-tag { font-size: 12.5px; font-weight: 800; padding: 6px 10px; border-radius: 999px; background: var(--surface); }
 .pcal-tag.missed { color: #e0505a; }
 .pcal-tag.none { color: var(--text-3); }
+/* =====================================================================
+   Glass UI: a soft glowing backdrop with frosted, see-through surfaces.
+   (Falls back to solid surfaces when the phone asks for reduced transparency.)
+   ===================================================================== */
+:root {
+  --glass: color-mix(in srgb, var(--surface) 60%, transparent);
+  --glass-strong: color-mix(in srgb, var(--surface) 82%, transparent);
+  --glass-soft: color-mix(in srgb, var(--surface-2) 55%, transparent);
+  --glass-edge: rgba(255, 255, 255, 0.65);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --glass-blur: blur(18px) saturate(1.7);
+}
+:root[data-theme='dark'] {
+  --glass: color-mix(in srgb, var(--surface) 55%, transparent);
+  --glass-strong: color-mix(in srgb, var(--surface) 80%, transparent);
+  --glass-soft: rgba(255, 255, 255, 0.05);
+  --glass-edge: rgba(255, 255, 255, 0.09);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* living background: three soft orbs drifting slowly behind the glass */
+body::after {
+  content: ''; position: fixed; inset: -20vmax; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(28vmax 28vmax at 18% 22%, var(--bg-blob-1), transparent 70%),
+    radial-gradient(26vmax 26vmax at 82% 12%, var(--bg-blob-2), transparent 70%),
+    radial-gradient(30vmax 30vmax at 60% 88%, color-mix(in srgb, var(--bg-blob-1) 70%, transparent), transparent 70%);
+  animation: glassDrift 28s ease-in-out infinite alternate;
+}
+@keyframes glassDrift { 50% { transform: translate(3vmax, -2vmax) scale(1.06); } 100% { transform: translate(-2vmax, 2vmax) scale(1); } }
+
+.card:not(.hero) { background-color: var(--glass); }
+.card {
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-hi), var(--shadow);
+}
+.card .card { box-shadow: var(--glass-hi); }
+.card.soft { background: color-mix(in srgb, var(--green-100) 45%, transparent); }
+:root[data-theme='dark'] .card.soft { background: rgba(76, 195, 138, 0.07); }
+/* a faint light sweep across the top of every glass card (drawn in the card's own background) */
+.card:not(.hero) { background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.22), transparent 38%); }
+:root[data-theme='dark'] .card:not(.hero) { background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.045), transparent 40%); }
+/* tinted cards keep their colour, as tinted glass */
+.card.attention { background-image: linear-gradient(135deg, transparent, color-mix(in srgb, var(--accent-100) 70%, transparent)); }
+.card.share-card { background-image: linear-gradient(135deg, transparent, color-mix(in srgb, var(--green-100) 70%, transparent)); }
+.card.challenge { background-image: linear-gradient(160deg, transparent, color-mix(in srgb, var(--accent-100) 70%, transparent)); }
+.card.jumuah { background-image: linear-gradient(150deg, transparent, color-mix(in srgb, var(--green-500) 12%, transparent)); }
+.card.garden { background-image: linear-gradient(180deg, transparent, color-mix(in srgb, var(--green-500) 9%, transparent)); }
+.card.period { background-image: linear-gradient(150deg, transparent, color-mix(in srgb, #e58fb0 14%, transparent)); }
+.card.soft { background-image: none; }
+
+/* hero keeps its colour, gains a glass sheen and edge */
+.hero { border: 1px solid rgba(255, 255, 255, 0.18); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), var(--shadow-lg); }
+
+/* small surfaces inside cards: frosted tiles */
+.stat, .seg, .btn.ghost, .pcal-summary > div, .pcal-row, .pcal-nav, .lv-stats > div, .icon-btn {
+  background: var(--glass-soft);
+  border: 1px solid var(--glass-edge);
+}
+.seg button.on { box-shadow: var(--glass-hi), 0 4px 12px -6px rgba(6, 61, 39, 0.35); }
+.chip { backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.input { background: var(--glass-soft); border-color: var(--glass-edge); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.input:focus { background: var(--glass-strong); }
+
+/* sheets, pop-ups and toasts: stronger frost so text stays easy to read */
+.sheet, .check-pop, .toast {
+  background: var(--glass-strong);
+  backdrop-filter: blur(26px) saturate(1.8); -webkit-backdrop-filter: blur(26px) saturate(1.8);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-hi), var(--shadow-lg);
+}
+
+/* the floating tab bar: clearer glass with a bright edge */
+.tabbar {
+  background: var(--glass);
+  backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-hi), var(--shadow-lg);
+}
+
+/* accessibility + low-power: solid surfaces instead of glass */
+@media (prefers-reduced-transparency: reduce) {
+  .card, .sheet, .check-pop, .toast, .tabbar { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .stat, .seg, .btn.ghost, .input { background: var(--surface-2); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  body::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { body::after { animation: none; } }
+:root[data-theme='dark'] body::after {
+  background:
+    radial-gradient(28vmax 28vmax at 18% 22%, rgba(34, 165, 108, 0.30), transparent 70%),
+    radial-gradient(26vmax 26vmax at 82% 12%, rgba(var(--accent-rgb), 0.20), transparent 70%),
+    radial-gradient(30vmax 30vmax at 60% 88%, rgba(34, 165, 108, 0.22), transparent 70%);
+}
