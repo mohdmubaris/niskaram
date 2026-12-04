@@ -503,7 +503,7 @@ input.switch:checked::after { transform: translateX(20px); }
 .q-glow { position: absolute; inset: -14%; border-radius: 50%; background: radial-gradient(circle, rgba(var(--accent-rgb), 0.28), transparent 62%); animation: glow 5s ease-in-out infinite; transition: background 0.4s; }
 .qibla.close .q-glow { background: radial-gradient(circle, rgba(76, 195, 138, 0.35), transparent 62%); }
 .qibla.aligned .q-glow { background: radial-gradient(circle, rgba(76, 195, 138, 0.6), transparent 64%); animation-duration: 1.6s; }
-.q-dial { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 18px 40px -12px rgba(6, 61, 39, 0.35); color: var(--text); transition: transform 0.18s linear; will-change: transform; }
+.q-dial { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 18px 40px -12px rgba(6, 61, 39, 0.35); color: var(--text); will-change: transform; } /* no CSS transition: the JS loop already glides it, so the dial shows exactly the measured heading */
 .q-face { fill: var(--surface); stroke: var(--surface-2); stroke-width: 8; }
 .q-kaaba-bg { fill: var(--green-100); stroke: var(--green-400); stroke-width: 2; }
 .qibla.aligned .q-kaaba-bg { fill: var(--green-500); animation: kaabaPulse 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }

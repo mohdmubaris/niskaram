@@ -16,37 +16,49 @@ const screenAngle = () => (screen.orientation?.angle ?? (window as unknown as { 
 
 /**
  * Live compass. Uses the true compass heading (iOS webkitCompassHeading, or Android's
- * absolute orientation), smooths it, and rotates without the 359°→0° spin.
+ * absolute orientation), smoothed per reading: quick when you turn, steady when you hold still.
+ * What you see on the dial is exactly what the "facing the Qibla" check uses (no extra CSS
+ * animation), so the two never disagree.
  */
 function useHeading() {
   const [mode, setMode] = useState<Mode>('starting')
   const [heading, setHeading] = useState<number | null>(null)
-  const [shaky, setShaky] = useState(false)
-  const smooth = useRef<number | null>(null)
+  const [accuracy, setAccuracy] = useState<number | null>(null)
+  const target = useRef<number | null>(null)
+  const shown = useRef<number | null>(null)
   const off = useRef<(() => void) | null>(null)
 
   const listen = () => {
     off.current?.()
     let got = false
-    const push = (raw: number) => {
+    let last = performance.now()
+    // Each sensor reading (≈60 a second) moves the shown heading towards the new one, by an
+    // amount based on the time since the last reading: quick when turning, calm when still.
+    const push = (h: number) => {
       got = true
-      const h = norm(raw + screenAngle())
-      smooth.current = smooth.current === null ? h : norm(smooth.current + delta(smooth.current, h) * 0.25)
-      setHeading(smooth.current)
-      setMode('live')
+      const now = performance.now()
+      const dt = Math.min(200, Math.max(1, now - last)); last = now
+      target.current = norm(h)
+      if (shown.current === null) { shown.current = target.current; setHeading(shown.current); setMode('live'); return }
+      const d = delta(shown.current, target.current)
+      const tau = Math.abs(d) > 25 ? 40 : Math.abs(d) > 8 ? 70 : 120
+      const next = norm(shown.current + d * (1 - Math.exp(-dt / tau)))
+      if (Math.abs(delta(shown.current, next)) > 0.05) { shown.current = next; setHeading(next) }
     }
+
+    const hasAbs = 'ondeviceorientationabsolute' in window
     const onAbs = (e: Event) => {
       const ev = e as OrientationEvt
-      if (ev.alpha !== null) push(360 - ev.alpha)
+      if (ev.alpha !== null) push(360 - ev.alpha + screenAngle())
     }
     const onRel = (e: Event) => {
       const ev = e as OrientationEvt
       if (typeof ev.webkitCompassHeading === 'number' && ev.webkitCompassHeading >= 0) {
-        push(ev.webkitCompassHeading - screenAngle()) // already compensated by iOS
-        if (typeof ev.webkitCompassAccuracy === 'number') setShaky(ev.webkitCompassAccuracy < 0 || ev.webkitCompassAccuracy > 25)
-      } else if (ev.absolute && ev.alpha !== null) push(360 - ev.alpha)
+        // iPhone: already a compass heading, compensated for screen rotation by iOS.
+        push(ev.webkitCompassHeading)
+        if (typeof ev.webkitCompassAccuracy === 'number') setAccuracy(ev.webkitCompassAccuracy)
+      } else if (!hasAbs && ev.absolute && ev.alpha !== null) push(360 - ev.alpha + screenAngle())
     }
-    const hasAbs = 'ondeviceorientationabsolute' in window
     if (hasAbs) window.addEventListener('deviceorientationabsolute', onAbs)
     window.addEventListener('deviceorientation', onRel)
     const timer = setTimeout(() => { if (!got) setMode('none') }, 3000)
@@ -69,13 +81,15 @@ function useHeading() {
     const D = DeviceOrientationEvent as unknown as { requestPermission: () => Promise<string> }
     try { if ((await D.requestPermission()) === 'granted') { setMode('starting'); listen() } else setMode('none') } catch { setMode('none') }
   }
-  return { mode, heading, shaky, start }
+  // iPhone reports how sure it is (in degrees); over ~15° the compass needs a figure-8 wave.
+  const shaky = accuracy !== null && (accuracy < 0 || accuracy > 15)
+  return { mode, heading, shaky, accuracy, start }
 }
 
 export function QiblaPage() {
   const t = useT()
   const { place } = useApp()
-  const { mode, heading, shaky, start } = useHeading()
+  const { mode, heading, shaky, accuracy, start } = useHeading()
 
   // Continuous (unwrapped) rotation so the dial never spins the long way round.
   const rot = useRef(0)
@@ -84,7 +98,12 @@ export function QiblaPage() {
   const q = place ? qiblaDirection(place) : 0
   const live = mode === 'live' && heading !== null
   const turn = live ? delta(heading!, q) : 0
-  const aligned = live && Math.abs(turn) < 5
+  // Hysteresis: become "aligned" within 3°, stay aligned until 6° off, so it doesn't flicker.
+  const alignedRef = useRef(false)
+  if (!live) alignedRef.current = false
+  else if (!alignedRef.current && Math.abs(turn) <= 3) alignedRef.current = true
+  else if (alignedRef.current && Math.abs(turn) > 6) alignedRef.current = false
+  const aligned = alignedRef.current
   const close = live && Math.abs(turn) < 20
   useEffect(() => { if (aligned) { haptic.success(); play('align') } }, [aligned])
 
@@ -141,6 +160,12 @@ export function QiblaPage() {
       <p className="faint center">
         {mode === 'none' ? (window.isSecureContext ? t('noCompass') : t('needHttps')) : live ? (shaky ? t('calibrate') : t('qiblaHint')) : t('qiblaHint')}
       </p>
+      {live && (
+        <p className="faint center" style={{ fontSize: 12 }}>
+          {accuracy !== null && accuracy >= 0 ? `Compass accuracy ±${Math.round(accuracy)}° · ` : ''}
+          Keep away from metal, magnets and phone cases with magnets. If it drifts, wave the phone in a figure 8.
+        </p>
+      )}
     </div>
   )
 }
