@@ -9,3 +9,4 @@ app/android/.gradle
 app/android/build
 app/ios/App/build
 .firebase/
+*.local

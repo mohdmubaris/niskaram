@@ -6,6 +6,7 @@ import { RewardsHost } from './components/Rewards'
 import { Icon, Star, ToastHost } from './components/ui'
 import { AppProvider, useApp } from './lib/app'
 import { useT } from './lib/i18n'
+import { haptic } from './lib/haptics'
 import { isNative, store } from './lib/store'
 import { Admin } from './pages/Admin'
 import { AuthPage, Splash } from './pages/Auth'
@@ -28,12 +29,24 @@ function TabBar() {
     { to: '/family', label: t('family'), icon: <Icon.users /> },
     { to: '/more', label: t('more'), icon: <Icon.menu /> },
   ]
+  const { pathname } = useLocation()
+  const active = Math.max(0, tabs.findIndex((x) => (x.to === '/' ? pathname === '/' : pathname.startsWith(x.to))))
   return (
-    <nav className="tabbar">
-      {/* Shown only in the computer sidebar layout */}
-      <div className="tb-brand" aria-hidden><Star size={30} /><b>SalahMate</b></div>
-      {tabs.map((x) => <NavLink key={x.to} to={x.to} end className={({ isActive }) => `tab ${isActive ? 'active' : ''}`}>{x.icon}<span>{x.label}</span></NavLink>)}
-    </nav>
+    <>
+      {/* soft fade so page content doesn't show sharply behind the floating bar (phones) */}
+      <div className="tab-fade" aria-hidden />
+      <nav className="tabbar" style={{ ['--active' as string]: active }}>
+        {/* Shown only in the computer sidebar layout */}
+        <div className="tb-brand" aria-hidden><Star size={30} /><b>SalahMate</b></div>
+        {/* one highlight pill that slides to the chosen tab */}
+        <span className="tab-pill" aria-hidden />
+        {tabs.map((x) => (
+          <NavLink key={x.to} to={x.to} end onClick={() => haptic.tick()} className={({ isActive }) => `tab ${isActive ? 'active' : ''}`}>
+            <span className="tab-ic">{x.icon}</span><span className="tab-label">{x.label}</span>
+          </NavLink>
+        ))}
+      </nav>
+    </>
   )
 }
 

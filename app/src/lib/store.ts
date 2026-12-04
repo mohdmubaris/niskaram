@@ -319,6 +319,19 @@ export const store = {
     return Object.fromEntries(keys.filter((k) => all[`${uid}/${k}`]).map((k) => [k, all[`${uid}/${k}`]]))
   },
 
+  /** Day logs between two day keys (inclusive), e.g. one calendar month. */
+  async range(uid: string, from: string, to: string): Promise<Record<string, DayLog>> {
+    if (cloudEnabled && fdb) {
+      const snap = await getDocs(query(collection(fdb, 'users', uid, 'days'), where(documentId(), '>=', from), where(documentId(), '<=', to)))
+      const out: Record<string, DayLog> = {}
+      snap.forEach((d) => (out[d.id] = d.data() as DayLog))
+      return out
+    }
+    const all = L.get<Record<string, DayLog>>('days', {})
+    const pre = `${uid}/`
+    return Object.fromEntries(Object.entries(all).filter(([k]) => k.startsWith(pre) && k.slice(pre.length) >= from && k.slice(pre.length) <= to).map(([k, v]) => [k.slice(pre.length), v]))
+  },
+
   /** Consecutive days with all five prayers logged (today counts once it is complete). */
   async computeStreak(uid: string) {
     return streakFrom(await store.history(uid, 120))
