@@ -7,7 +7,7 @@ import type { AppContent, Profile } from './types'
 
 type Theme = 'system' | 'light' | 'dark'
 /** Overall look: classic (green, the default), black (true black) or golden */
-export type Skin = 'classic' | 'black' | 'golden'
+export type Skin = 'classic' | 'black' | 'golden' | 'glass'
 export type Accent = 'pastel' | 'mint' | 'pearl' | 'gold' | 'sky' | 'teal' | 'lavender' | 'rose' | 'coral' | 'sand'
 export const ACCENTS: { id: Accent; color: string; label: string }[] = [
   { id: 'pastel', color: '#ffe98f', label: 'Pastel yellow' },

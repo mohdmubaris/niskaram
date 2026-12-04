@@ -29,10 +29,11 @@ async function shareApp(text: string, url?: string) {
 }
 
 
-const SKINS: { id: 'classic' | 'black' | 'golden'; label: string; bg: string; hero: string; card: string }[] = [
+const SKINS: { id: 'classic' | 'black' | 'golden' | 'glass'; label: string; bg: string; hero: string; card: string }[] = [
   { id: 'classic', label: '🌿 Classic', bg: '#f3f8f5', hero: 'linear-gradient(140deg, #063d27, #22a56c)', card: '#ffffff' },
   { id: 'black', label: '🖤 Black', bg: '#000000', hero: 'linear-gradient(140deg, #000, #2a2a2a)', card: '#141414' },
   { id: 'golden', label: '✨ Golden', bg: '#fbf6ea', hero: 'linear-gradient(140deg, #5a3d08, #d4a537)', card: '#fffdf7' },
+  { id: 'glass', label: '🫧 Glass', bg: 'linear-gradient(165deg, #c7d6ff, #ecd5ff 55%, #c9f3ea)', hero: 'linear-gradient(140deg, rgba(79,70,229,.8), rgba(219,39,119,.55))', card: 'rgba(255,255,255,.55)' },
 ]
 
 export function More() {
@@ -107,7 +108,7 @@ export function More() {
       <div className="card">
         <h3>Appearance</h3>
         <p className="faint" style={{ fontSize: 13, marginTop: 2 }}>Choose how SalahMate looks. Classic stays the default.</p>
-        <div className="skin-grid">
+        <div className="skin-grid four">
           {SKINS.map((k) => (
             <button key={k.id} className={`skin-tile ${(prefs.skin || 'classic') === k.id ? 'on' : ''}`} onClick={() => setPrefs({ skin: k.id })} aria-pressed={(prefs.skin || 'classic') === k.id}>
               <span className="skin-prev" style={{ background: k.bg }}><i style={{ background: k.hero }} /><b style={{ background: k.card }} /><b style={{ background: k.card }} /></span>

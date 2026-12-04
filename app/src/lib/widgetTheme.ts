@@ -21,6 +21,8 @@ export function widgetTheme(skin: Skin, mode: 'system' | 'light' | 'dark', accen
     'classic-dark': { bg: ['#063d27', '#0f6b45', '#22a56c'], ink: '#ffffff', sub: '#86dcb0', hi: acc, done: '#0f6b45' },
     'black-dark': { bg: ['#000000', '#0c0c0c', '#1c1c1c'], ink: '#f4f4f4', sub: '#b4b4b4', hi: acc, done: '#000000' },
     'golden-light': { bg: ['#fffdf7', '#fbf6ea', '#f3e4bd'], ink: '#2b2210', sub: '#8a6012', hi: '#a87a1c', done: '#fffdf7' },
+    'glass-light': { bg: ['#dbe5ff', '#eedcff', '#d6f5ee'], ink: '#131c36', sub: '#4f46e5', hi: accOnLight, done: '#ffffff' },
+    'glass-dark': { bg: ['#0b1024', '#24145a', '#4a1650'], ink: '#eef1ff', sub: '#a5b4fc', hi: acc, done: '#0b1024' },
     'golden-dark': { bg: ['#2a1c03', '#5c3f0a', '#9a6c14'], ink: '#f8edd3', sub: '#ecc977', hi: '#f0d48a', done: '#2a1c03' },
   }
   if (skin === 'black') return { light: pal['black-dark'], dark: pal['black-dark'] }

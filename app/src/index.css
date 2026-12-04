@@ -1986,3 +1986,97 @@ body::after {
 html, body, #root { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, select, [contenteditable='true'], .selectable, .selectable * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 img, svg { -webkit-user-drag: none; }
+
+/* =====================================================================
+   Glass skin (More → Appearance → Glass): an aurora backdrop with clear,
+   frosted panes everywhere. Light and dark. The other skins are unchanged.
+   ===================================================================== */
+:root[data-skin='glass'] {
+  --bg: #e8edfb;
+  --bg-blob-1: rgba(96, 165, 250, 0.55);
+  --bg-blob-2: rgba(232, 121, 249, 0.42);
+  --surface: #ffffff;
+  --surface-2: rgba(255, 255, 255, 0.55);
+  --text: #131c36;
+  --text-2: #4a5677;
+  --text-3: #8490ad;
+  --border: rgba(255, 255, 255, 0.7);
+  --shadow: 0 1px 2px rgba(30, 41, 90, 0.06), 0 12px 32px -12px rgba(30, 41, 90, 0.22);
+  --shadow-lg: 0 24px 60px -24px rgba(49, 46, 129, 0.45);
+  --hero: linear-gradient(140deg, rgba(79, 70, 229, 0.78) 0%, rgba(124, 58, 237, 0.62) 50%, rgba(219, 39, 119, 0.5) 110%);
+  --soft: rgba(255, 255, 255, 0.32);
+  --glass: rgba(255, 255, 255, 0.36);
+  --glass-strong: rgba(255, 255, 255, 0.7);
+  --glass-soft: rgba(255, 255, 255, 0.28);
+  --glass-edge: rgba(255, 255, 255, 0.8);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+  --glass-blur: blur(26px) saturate(1.9);
+  --green-100: rgba(255, 255, 255, 0.4); --green-200: rgba(167, 243, 208, 0.6);
+}
+:root[data-skin='glass'][data-theme='dark'] {
+  --bg: #090d1c;
+  --bg-blob-1: rgba(59, 130, 246, 0.42);
+  --bg-blob-2: rgba(192, 38, 211, 0.34);
+  --surface: #141a30;
+  --surface-2: rgba(255, 255, 255, 0.07);
+  --text: #eef1ff;
+  --text-2: #a9b2d6;
+  --text-3: #6f799f;
+  --border: rgba(255, 255, 255, 0.12);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -12px rgba(0, 0, 0, 0.7);
+  --shadow-lg: 0 24px 60px -24px rgba(0, 0, 0, 0.85);
+  --hero: linear-gradient(140deg, rgba(67, 56, 202, 0.72) 0%, rgba(126, 34, 206, 0.55) 55%, rgba(190, 24, 93, 0.45) 115%);
+  --soft: rgba(255, 255, 255, 0.05);
+  --glass: rgba(22, 28, 52, 0.42);
+  --glass-strong: rgba(22, 28, 52, 0.78);
+  --glass-soft: rgba(255, 255, 255, 0.05);
+  --glass-edge: rgba(255, 255, 255, 0.14);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --glass-blur: blur(26px) saturate(1.7);
+  --green-100: rgba(255, 255, 255, 0.06); --green-200: rgba(52, 211, 153, 0.18);
+  --accent-100: color-mix(in srgb, var(--accent-strong) 16%, #141a30);
+  --accent-200: color-mix(in srgb, var(--accent-strong) 30%, #141a30);
+  color-scheme: dark;
+}
+/* the aurora behind everything */
+:root[data-skin='glass'] body {
+  background-image:
+    radial-gradient(70vmax 55vmax at 105% -5%, var(--bg-blob-2), transparent 62%),
+    radial-gradient(70vmax 60vmax at -15% 25%, var(--bg-blob-1), transparent 62%),
+    radial-gradient(60vmax 50vmax at 70% 110%, rgba(45, 212, 191, 0.35), transparent 60%),
+    linear-gradient(165deg, #e6ecff, #f3e8ff 50%, #e3f8f4);
+}
+:root[data-skin='glass'][data-theme='dark'] body {
+  background-image:
+    radial-gradient(70vmax 55vmax at 105% -5%, var(--bg-blob-2), transparent 62%),
+    radial-gradient(70vmax 60vmax at -15% 25%, var(--bg-blob-1), transparent 62%),
+    radial-gradient(60vmax 50vmax at 70% 110%, rgba(20, 184, 166, 0.22), transparent 60%),
+    linear-gradient(165deg, #070b18, #120d2a 55%, #06141a);
+}
+/* every surface is a frosted pane */
+:root[data-skin='glass'] .tabbar,
+:root[data-skin='glass'] .qr-bar,
+:root[data-skin='glass'] .qr-player,
+:root[data-skin='glass'] .inbox-bell,
+:root[data-skin='glass'] .qibla-chip,
+:root[data-skin='glass'] .prayer-row,
+:root[data-skin='glass'] .qr-item,
+:root[data-skin='glass'] .list-item,
+:root[data-skin='glass'] .input,
+:root[data-skin='glass'] .seg,
+:root[data-skin='glass'] .chip-btn:not(.on),
+:root[data-skin='glass'] .btn.ghost {
+  background-color: var(--glass) !important;
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  border-color: var(--glass-edge);
+}
+:root[data-skin='glass'] .tabbar { background: var(--glass-strong) !important; box-shadow: var(--glass-hi), var(--shadow-lg); }
+:root[data-skin='glass'] .card:not(.hero) { background-color: var(--glass); }
+:root[data-skin='glass'] .hero { backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid rgba(255, 255, 255, 0.35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), var(--shadow-lg); }
+:root[data-skin='glass'] .qr-page { background: var(--glass); }
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-skin='glass'] .card:not(.hero), :root[data-skin='glass'] .tabbar { background-color: var(--surface) !important; }
+}
+.skin-grid.four { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 380px) { .skin-grid.four { grid-template-columns: repeat(2, 1fr); } }
