@@ -198,8 +198,20 @@ let HOPE: [Ayah] = [
 ]
 
 /// A new verse every 4 hours, the same for everyone at the same time.
+/// A new verse twice a day, at 6 am and 6 pm local time (30 verses, so none repeats for 15 days).
+private let hopeStep: Double = 12 * 3600
+private func hopeSlot(_ d: Date) -> Int {
+    let local = d.timeIntervalSince1970 + Double(TimeZone.current.secondsFromGMT(for: d)) - 6 * 3600
+    return Int(floor(local / hopeStep))
+}
+/// When the slot after `d` begins.
+private func nextHopeChange(after d: Date) -> Date {
+    let offset = Double(TimeZone.current.secondsFromGMT(for: d))
+    let start = (Double(hopeSlot(d) + 1) * hopeStep) + 6 * 3600 - offset
+    return Date(timeIntervalSince1970: start)
+}
 func hopeIndex(_ d: Date) -> Int {
-    let slot = Int(d.timeIntervalSince1970 / (4 * 3600))
+    let slot = hopeSlot(d)
     return ((slot % HOPE.count) + HOPE.count) % HOPE.count
 }
 
@@ -209,9 +221,9 @@ struct HopeProvider: TimelineProvider {
     func placeholder(in context: Context) -> HopeEntry { HopeEntry(date: Date(), ayah: HOPE[0]) }
     func getSnapshot(in context: Context, completion: @escaping (HopeEntry) -> Void) { completion(entry(Date())) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<HopeEntry>) -> Void) {
-        let now = Date()
-        let start = Date(timeIntervalSince1970: floor(now.timeIntervalSince1970 / (4 * 3600)) * 4 * 3600)
-        let entries = [entry(now)] + (1...6).map { entry(start.addingTimeInterval(Double($0) * 4 * 3600)) }
+        var entries = [entry(Date())]
+        var t = Date()
+        for _ in 0..<6 { t = nextHopeChange(after: t); entries.append(entry(t)) }
         completion(Timeline(entries: entries, policy: .atEnd))
     }
     func entry(_ d: Date) -> HopeEntry { HopeEntry(date: d, ayah: HOPE[hopeIndex(d)]) }
@@ -267,7 +279,7 @@ struct AyahOfHopeWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "SalahMateAyahOfHope", provider: HopeProvider()) { e in HopeView(e: e) }
             .configurationDisplayName("Ayah of hope")
-            .description("A short verse of trust in Allah, new every few hours. Allah is with you.")
+            .description("A short verse of trust in Allah, new every morning and evening. Allah is with you.")
             .supportedFamilies(families)
     }
 }
