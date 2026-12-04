@@ -49,11 +49,16 @@ export function More() {
 
       <div className="more-cols stack">
 
-      <Link to="/duas?tab=quran" className="card quran-entry row" style={{ textDecoration: 'none', color: 'inherit' }}>
-        <span className="quran-entry-ic" aria-hidden>📖</span>
-        <div className="grow"><b>The Holy Qur’an</b><p className="faint">Read all 114 surahs, with tajweed colours</p></div>
-        <span className="flip">›</span>
-      </Link>
+      <div className="more-quick">
+        <Link to="/quran" className="card quran-entry" style={{ textDecoration: 'none', color: 'inherit' }}>
+          <span className="quran-entry-ic" aria-hidden>📖</span>
+          <b>Qur’an</b><p className="faint">114 surahs · tajweed colours</p>
+        </Link>
+        <Link to="/qibla" className="card quran-entry qibla-entry" style={{ textDecoration: 'none', color: 'inherit' }}>
+          <span className="quran-entry-ic" aria-hidden>🧭</span>
+          <b>{t('qibla')}</b><p className="faint">Find the direction of the Kaaba</p>
+        </Link>
+      </div>
 
       <div className="card">
         <div className="row">

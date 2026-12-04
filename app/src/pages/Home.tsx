@@ -172,6 +172,7 @@ export function Home() {
         </div>
         <div className="row" style={{ gap: 8 }}>
           {user.streak ? <div className="chip" title={t('streak')}>🔥 {user.streak}</div> : null}
+          <Link to="/qibla" className="qibla-chip" aria-label={t('qibla')} onClick={() => haptic.tick()}><Icon.compass /><span>{t('qibla')}</span></Link>
           <InboxBell user={user} />
         </div>
       </div>
@@ -234,11 +235,6 @@ export function Home() {
 
       {/* On computers and tablets this column sits beside the prayers; on phones it simply follows them. */}
       <div className="dsk-side stack">
-      <Link to="/duas?tab=quran" className="card quran-entry row" style={{ textDecoration: 'none', color: 'inherit' }}>
-        <span className="quran-entry-ic" aria-hidden>📖</span>
-        <div className="grow"><b>The Holy Qur’an</b><p className="faint">All 114 surahs, with tajweed colours</p></div>
-        <span className="flip">›</span>
-      </Link>
       <div className="card ayah-card">
         <div className="row between"><h3>{t('ayahOfDay')}</h3><span className="chip green">{ayah.ref}</span></div>
         <p className="arabic" style={{ fontSize: 26, marginTop: 10, textAlign: 'center' }}>{ayah.arabic}</p>

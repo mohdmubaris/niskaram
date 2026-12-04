@@ -21,13 +21,14 @@ import { NudgeInbox, PushBridge } from './pages/NudgeInbox'
 import { PrayerCheck } from './pages/PrayerCheck'
 import { Progress } from './pages/Progress'
 import { QiblaPage } from './pages/QiblaPage'
+import { QuranPage } from './pages/QuranPage'
 
 function TabBar() {
   const t = useT()
   const tabs = [
     { to: '/', label: t('today'), icon: <Icon.home /> },
     { to: '/progress', label: t('track'), icon: <Icon.chart /> },
-    { to: '/qibla', label: t('qibla'), icon: <Icon.compass /> },
+    { to: '/quran', label: 'Qur’an', icon: <Icon.book /> },
     { to: '/family', label: t('family'), icon: <Icon.users /> },
     { to: '/more', label: t('more'), icon: <Icon.menu /> },
   ]
@@ -93,6 +94,7 @@ function Shell() {
           <Route path="/" element={<Home />} />
           <Route path="/progress" element={<Progress />} />
           <Route path="/qibla" element={<QiblaPage />} />
+          <Route path="/quran" element={<QuranPage />} />
           <Route path="/duas" element={<Duas />} />
           <Route path="/family" element={<FamilyPage />} />
           <Route path="/more" element={<More />} />
