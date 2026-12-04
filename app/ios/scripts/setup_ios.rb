@@ -7,11 +7,13 @@
 #      SalahMateMonitor - Screen Time: locks/unlocks apps at prayer times while the app is closed
 #      SalahMateShield  - Screen Time: the "Time for salah" screen shown on a locked app
 # Safe to run more than once. Run from app/ios/App:  ruby ../scripts/setup_ios.rb
+# SCREENTIME=off leaves out Screen Time (needed for App Store builds until Apple approves Family Controls).
 require 'xcodeproj'
 
 proj = Xcodeproj::Project.open('App.xcodeproj')
 app = proj.targets.find { |t| t.name == 'App' } or abort('App target not found')
 app_group = proj.main_group.children.find { |g| g.respond_to?(:path) && g.path == 'App' } || proj.main_group.find_subpath('App', true)
+SCREENTIME = ENV.fetch('SCREENTIME', 'on') != 'off'
 VERSION = app.build_configurations.first.build_settings['MARKETING_VERSION'] || '1.0'
 BUILD = app.build_configurations.first.build_settings['CURRENT_PROJECT_VERSION'] || '1'
 
@@ -31,6 +33,15 @@ if File.exist?('App/adhan.wav') && !app_group.files.any? { |f| f.path == 'adhan.
   puts 'Added adhan.wav'
 end
 app.build_configurations.each { |c| c.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'App/App.entitlements' }
+unless app_group.files.any? { |f| f.path == 'PrivacyInfo.xcprivacy' }
+  app.resources_build_phase.add_file_reference(app_group.new_reference('PrivacyInfo.xcprivacy'))
+  puts 'Added PrivacyInfo.xcprivacy'
+end
+unless SCREENTIME
+  ent = File.read('App/App.entitlements')
+  File.write('App/App.entitlements', ent.sub(%r{\s*<key>com\.apple\.developer\.family-controls</key>\s*<true/>}, ''))
+  puts 'Screen Time left out of this build (SCREENTIME=off)'
+end
 
 # App-side Screen Time code
 plugin_ref = file_in(app_group, 'ScreenTimePlugin.swift')
@@ -48,6 +59,7 @@ def add_extension(proj, app, embed, name, bundle_id, sources, frameworks, extra_
   t = proj.new_target(:app_extension, name, :ios, '16.0')
   group = proj.main_group.new_group(name, name)
   t.add_file_references(sources.map { |s| group.new_reference(s) } + extra_refs)
+  t.resources_build_phase.add_file_reference(group.new_reference('PrivacyInfo.xcprivacy'))
   group.new_reference('Info.plist')
   group.new_reference("#{name}.entitlements")
   t.build_configurations.each do |c|
@@ -74,7 +86,9 @@ def add_extension(proj, app, embed, name, bundle_id, sources, frameworks, extra_
 end
 
 add_extension(proj, app, embed, 'SalahMateWidget', 'app.niskaram.widget', ['SalahMateWidget.swift'], %w[WidgetKit SwiftUI])
-add_extension(proj, app, embed, 'SalahMateMonitor', 'app.niskaram.monitor', ['SalahMonitor.swift'], %w[DeviceActivity ManagedSettings FamilyControls], [shared_ref])
-add_extension(proj, app, embed, 'SalahMateShield', 'app.niskaram.shield', ['SalahShield.swift'], %w[ManagedSettings ManagedSettingsUI])
+if SCREENTIME
+  add_extension(proj, app, embed, 'SalahMateMonitor', 'app.niskaram.monitor', ['SalahMonitor.swift'], %w[DeviceActivity ManagedSettings FamilyControls], [shared_ref])
+  add_extension(proj, app, embed, 'SalahMateShield', 'app.niskaram.shield', ['SalahShield.swift'], %w[ManagedSettings ManagedSettingsUI])
+end
 
 proj.save

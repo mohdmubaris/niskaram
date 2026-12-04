@@ -5,7 +5,7 @@ import { ACCENTS, useApp } from '../lib/app'
 import { APP_NAME } from '../lib/brand'
 import { LANGS, useLang, useT } from '../lib/i18n'
 import { autoMadhab, autoMethod, METHOD_LABELS, type MethodKey } from '../lib/prayer'
-import { store } from '../lib/store'
+import { isNative, store } from '../lib/store'
 import { requestNotifications } from '../lib/native'
 import { enablePush } from '../lib/push'
 import { previewAdhan } from '../lib/adhan'
@@ -13,6 +13,9 @@ import { play } from '../lib/sfx'
 import { Av, photoFromFile } from '../components/Avatar'
 import { PeriodSettings } from '../components/PeriodTracker'
 import { LocationPicker } from './Onboarding'
+
+// The installed apps open the hosted pages; the website uses its own copies.
+const LEGAL_BASE = isNative ? 'https://niskaram-78425.web.app/' : './'
 
 const AVATARS = ['🌙', '🌿', '⭐', '🌸', '🕌', '🌼', '🍃', '☀️', '🦋', '🐪', '📿', '🌻']
 
@@ -164,6 +167,9 @@ export function More() {
           }
         }}>Delete my account</button>
       )}
+      <p className="faint center" style={{ fontSize: 13 }}>
+        <a href={`${LEGAL_BASE}privacy.html`} target="_blank" rel="noreferrer">Privacy</a> · <a href={`${LEGAL_BASE}terms.html`} target="_blank" rel="noreferrer">Terms</a> · <a href={`${LEGAL_BASE}support.html`} target="_blank" rel="noreferrer">Help &amp; support</a>
+      </p>
       <p className="faint center">{t('about')}<br />v{__APP_VERSION__}{store.cloud ? '' : ' · demo mode'}</p>
 
       <Sheet open={locOpen} onClose={() => setLocOpen(false)}>

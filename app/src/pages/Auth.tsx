@@ -133,6 +133,11 @@ export function AuthPage({ initial = 'signup' }: { initial?: 'signin' | 'signup'
           {busy ? <span className="dots"><span /><span /><span /></span> : mode === 'signup' ? t('signUp') : mode === 'signin' ? t('signIn') : t('sendReset')}
         </button>
         {mode === 'forgot' && <button type="button" className="btn ghost" onClick={() => setMode('signin')}>{t('backToSignIn')}</button>}
+        {mode === 'signup' && (
+          <p className="faint center" style={{ fontSize: 12.5 }}>
+            By creating an account you agree to the <a href={`${isNative ? 'https://niskaram-78425.web.app/' : './'}terms.html`} target="_blank" rel="noreferrer">Terms</a> and <a href={`${isNative ? 'https://niskaram-78425.web.app/' : './'}privacy.html`} target="_blank" rel="noreferrer">Privacy Policy</a>.
+          </p>
+        )}
       </form>
 
       {mode !== 'forgot' && (

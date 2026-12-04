@@ -8,6 +8,13 @@
 	<string>SalahMate uses the compass to point you to the Qibla.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>SalahMate uses the microphone only when you record a voice note for a family reminder.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>SalahMate uses the camera only if you choose to take a new profile photo.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>SalahMate opens your photos only if you choose a profile picture.</string>
+	<!-- Only standard HTTPS encryption is used (exempt from export documentation). -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
@@ -37,7 +44,7 @@
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
-		<string>armv7</string>
+		<string>arm64</string>
 	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>

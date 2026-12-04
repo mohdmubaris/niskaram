@@ -10,3 +10,11 @@ app/android/build
 app/ios/App/build
 .firebase/
 *.local
+
+# Apple / Google signing keys and API keys: never commit (use GitHub secrets)
+*.p8
+*.p12.private
+*.mobileprovision
+*.keystore
+upload-key*
+keeeeeeeeey/

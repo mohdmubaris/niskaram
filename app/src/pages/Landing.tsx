@@ -424,6 +424,7 @@ export function Landing() {
       <footer className="lp-foot">
         <div className="lp-brand"><Star size={24} /><b>SalahMate</b></div>
         <p>Made with love for the ummah · Free forever · No ads</p>
+        <p><a href="./privacy.html">Privacy</a> · <a href="./terms.html">Terms</a> · <a href="./support.html">Support</a></p>
         <p className="faint">© {new Date().getFullYear()} SalahMate</p>
       </footer>
 
