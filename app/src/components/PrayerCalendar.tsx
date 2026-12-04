@@ -28,7 +28,7 @@ const monthStart = (y: number, m: number) => new Date(y, m, 1, 12)
  * Swipeable month calendar. Each day shows a ring of five arcs (one per prayer) and the count,
  * so you can see at a glance how many prayers were done. Tap a day for the details.
  */
-export function PrayerCalendar({ user }: { user: Profile }) {
+export function PrayerCalendar({ user, readOnly = false, bare = false }: { user: Profile; readOnly?: boolean; bare?: boolean }) {
   const today = new Date()
   const [cursor, setCursor] = useState(() => monthStart(today.getFullYear(), today.getMonth()))
   const [cache, setCache] = useState<Record<string, Record<string, DayLog>>>({})
@@ -82,7 +82,7 @@ export function PrayerCalendar({ user }: { user: Profile }) {
   const hijri = (() => { try { return new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { month: 'long', year: 'numeric' }).format(cursor) } catch { return '' } })()
 
   return (
-    <div className="card pcal">
+    <div className={bare ? 'pcal pcal-bare' : 'card pcal'}>
       <div className="pcal-head">
         <button className="pcal-nav" aria-label="Previous month" disabled={!canBack} onClick={() => go(-1)}>‹</button>
         <div className="pcal-title">
@@ -136,18 +136,18 @@ export function PrayerCalendar({ user }: { user: Profile }) {
       </div>
 
       <Sheet open={!!open} onClose={() => setOpen(null)}>
-        {open && <DayDetail user={user} k={open} log={data?.[open]} onChanged={() => load(y, m, true)} />}
+        {open && <DayDetail user={user} k={open} log={data?.[open]} readOnly={readOnly} onChanged={() => load(y, m, true)} />}
       </Sheet>
     </div>
   )
 }
 
-function DayDetail({ user, k, log, onChanged }: { user: Profile; k: string; log?: DayLog; onChanged: () => void }) {
+function DayDetail({ user, k, log, readOnly, onChanged }: { user: Profile; k: string; log?: DayLog; readOnly: boolean; onChanged: () => void }) {
   const d = new Date(k + 'T12:00:00')
   const n = countDone(log)
   const ageDays = Math.round((new Date(dayKey() + 'T12:00:00').getTime() - d.getTime()) / DAY_MS)
   // You can fill in a forgotten prayer for today and the two days before; older days are read-only.
-  const editable = ageDays >= 0 && ageDays <= 2
+  const editable = !readOnly && ageDays >= 0 && ageDays <= 2
   const [busy, setBusy] = useState(false)
   const set = async (p: Prayer, s: Status | null) => {
     setBusy(true)
@@ -166,7 +166,9 @@ function DayDetail({ user, k, log, onChanged }: { user: Profile; k: string; log?
       {PRAYERS.map((p) => (
         <div key={p} className="pcal-row">
           <span className="pcal-row-ic">{PRAYER_EMOJI[p]}</span>
-          <b className="grow">{NAME[p]}</b>
+          <div className="grow"><b>{NAME[p]}</b>
+            {log?.[p] && log.at?.[p] && <p className="faint" style={{ fontSize: 12 }}>marked at {new Date(log.at[p]!).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</p>}
+          </div>
           {editable ? (
             <select className="input" style={{ width: 'auto', height: 38 }} disabled={busy} value={log?.[p] || ''} onChange={(e) => set(p, (e.target.value || null) as Status | null)}>
               <option value="">Not marked</option>
@@ -182,7 +184,8 @@ function DayDetail({ user, k, log, onChanged }: { user: Profile; k: string; log?
         {log?.fast && <span className="chip">🌙 Fasted</span>}
         {(log?.shukr?.length || 0) > 0 && <span className="chip">💚 {log!.shukr!.length} gratitude note{log!.shukr!.length > 1 ? 's' : ''}</span>}
       </div>
-      {log?.shukr?.map((s, i) => <p key={i} className="faint" style={{ fontSize: 13 }}>“{s}”</p>)}
+      {/* gratitude notes stay personal: the family sees only how many */}
+      {!readOnly && log?.shukr?.map((s, i) => <p key={i} className="faint" style={{ fontSize: 13 }}>“{s}”</p>)}
     </div>
   )
 }

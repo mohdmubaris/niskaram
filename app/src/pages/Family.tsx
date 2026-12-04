@@ -9,6 +9,7 @@ import { countDone, store } from '../lib/store'
 import { replyText } from './NudgeInbox'
 import { FamilyChallenge } from '../components/Rewards'
 import { FamilyGarden } from '../components/FamilyGarden'
+import { PrayerCalendar } from '../components/PrayerCalendar'
 import { FAMILY_SETTINGS } from '../lib/rewards'
 import { RELATIONS, relationById, relationLabel, roleForRelation, roleOrder, type Relation } from '../lib/relations'
 import { NudgeComposer, VoiceNote } from '../components/NudgeComposer'
@@ -32,6 +33,7 @@ function MemberCard({ m, me, fam, ctl, onNudge, onControls, onRole }: { m: Profi
   const { lang } = useLang()
   const { place, prefs } = useApp()
   const [log, setLog] = useState<DayLog>({})
+  const [history, setHistory] = useState(false)
   const now = useNow(30000)
   const isMe = m.uid === me.uid
   // Children always share with parents; everyone else can choose.
@@ -68,7 +70,7 @@ function MemberCard({ m, me, fam, ctl, onNudge, onControls, onRole }: { m: Profi
       </div>
       {hidden ? <p className="faint" style={{ marginTop: 10 }}>🔒 Keeps their salah private</p> : (
         <>
-          <div className="prayer-chips">
+          <div className="prayer-chips" role={isMe ? undefined : 'button'} onClick={isMe ? undefined : () => setHistory(true)} style={isMe ? undefined : { cursor: 'pointer' }}>
             {PRAYERS.map((p) => (
               <div key={p} className={`pchip ${log[p] || ''} ${p === current && curDue && !log[p] ? 'now' : ''}`}>
                 <span>{PRAYER_EMOJI[p]}</span>
@@ -82,8 +84,25 @@ function MemberCard({ m, me, fam, ctl, onNudge, onControls, onRole }: { m: Profi
               {curState ? `✅ ${t(current)}: ${t(curState)}` : `⏳ ${t(current)} is due and not logged yet`}
             </p>
           )}
+          {!isMe && (
+            <button className="btn ghost small" style={{ marginTop: 10, width: '100%' }} onClick={() => setHistory(true)}>
+              📅 {m.name.split(' ')[0]}’s salah days
+            </button>
+          )}
         </>
       )}
+      <Sheet open={history} onClose={() => setHistory(false)}>
+        {history && (
+          <div className="stack">
+            <div className="row" style={{ gap: 12 }}>
+              <div className="avatar" style={{ width: 44, height: 44 }}><Av p={m} /></div>
+              <div className="grow"><h2>{m.name.split(' ')[0]}’s salah</h2>
+                <p className="faint" style={{ fontSize: 13 }}>🔥 {m.streak || 0} day streak · {countDone(log)}/5 today</p></div>
+            </div>
+            <PrayerCalendar user={m} readOnly bare />
+          </div>
+        )}
+      </Sheet>
       {canControl && (
         <button className="btn ghost small" style={{ marginTop: 10, width: '100%' }} onClick={onControls}>
           <Icon.lock /> {t('controls')}{ctl?.setupDone ? '' : ' · setup needed'}
