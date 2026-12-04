@@ -162,7 +162,7 @@ export function More() {
       <div className="card">
         <h3>{t('notifications')}</h3>
         <label className="list-item" style={{ cursor: 'pointer' }}><span>🕌</span>
-          <div className="grow"><b>Adhan at prayer times</b><p className="faint">Plays the adhan (20 seconds), even when the app is closed or the phone is locked</p></div>
+          <div className="grow"><b>Adhan at prayer times</b><p className="faint">Plays the adhan (30 seconds), even when the app is closed or the phone is locked. Press a volume button or swipe the notification away to stop it</p></div>
           <button type="button" className="icon-btn" aria-label="Play the adhan" onClick={(e) => { e.preventDefault(); previewAdhan() }}>▶</button>
           <input type="checkbox" className="switch" checked={prefs.adhanOn !== false} onChange={(e) => setPrefs({ adhanOn: e.target.checked })} />
         </label>

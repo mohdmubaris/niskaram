@@ -35,7 +35,7 @@ interface Prefs extends PrayerSettings {
   shukrOn: boolean
   shukrTime: string
   morningOn: boolean
-  /** play the 20-second adhan at each prayer time (on by default) */
+  /** play the 30-second adhan at each prayer time (on by default) */
   adhanOn: boolean
   /** iPhone: next-prayer countdown in the Dynamic Island and on the lock screen (on by default) */
   liveActivity: boolean

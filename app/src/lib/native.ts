@@ -204,7 +204,7 @@ export async function scheduleNotifications(place: Place, s: PrayerSettings, lan
           extra: { kind: 'check', prayer: p, day: dayKey(date) },
           schedule: { at: new Date(at.getTime() + r.checkAfterMin * 60000), allowWhileIdle: true },
         })
-        // The 20-second adhan plays as the notification sound, even when the app is closed or the phone is locked.
+        // The 30-second adhan plays as the notification sound, even when the app is closed or the phone is locked.
         const adhan = r.adhanOn !== false
         add({ id: d * 100 + i * 2 + 2, channelId: adhan ? 'adhan_voice' : 'adhan', ...(adhan ? { sound: 'adhan.wav' } : {}), title: `It’s time for ${name} 🕌`, body: 'Hayya ‘ala-s-salah. Come to prayer.', schedule: { at, allowWhileIdle: true } })
       })

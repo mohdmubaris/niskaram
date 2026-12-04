@@ -2,11 +2,12 @@ import { useEffect } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { dayKey, getTimes, PRAYERS, type Place, type PrayerSettings } from './prayer'
 
-/** The 20-second adhan clip (public/adhan.wav; the same file is the phone notification sound). */
+/** The 30-second adhan clip (29.5 s: iOS plays notification sounds of up to 30 s) (public/adhan.wav; the same file is the phone notification sound). */
 const SRC = './adhan.wav'
-const LENGTH_MS = 20000
+const LENGTH_MS = 29500
 let current: HTMLAudioElement | null = null
 let stopTimer: number | undefined
+let hushedAt = 0
 
 function stop() {
   if (stopTimer) window.clearTimeout(stopTimer)
@@ -19,7 +20,10 @@ function play() {
   a.volume = 1
   current = a
   a.play().catch(() => { current = null })
-  // fade out over the last 2 seconds, then stop at 20 s
+  // like the phone: any key (Esc, media/volume keys on a keyboard) or a tap on the page silences it
+  const hush = () => { hushedAt = Date.now(); stop(); window.removeEventListener('keydown', hush); window.removeEventListener('pointerdown', hush) }
+  window.addEventListener('keydown', hush); window.addEventListener('pointerdown', hush)
+  // fade out over the last 2 seconds, then stop at the end
   stopTimer = window.setTimeout(() => {
     const step = window.setInterval(() => {
       if (!current) { window.clearInterval(step); return }
@@ -31,7 +35,8 @@ function play() {
 
 /** More → ▶: listen to the adhan (tap again to stop). */
 export function previewAdhan() {
-  if (current) stop(); else play()
+  if (current) stop()
+  else if (Date.now() - hushedAt > 600) setTimeout(play, 0) // after this tap, so the tap doesn't silence it
 }
 
 /**

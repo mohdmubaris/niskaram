@@ -156,7 +156,7 @@ function RelationPicker({ value, onChange, exclude = [] }: { value?: Relation; o
     <div className="rel-grid">
       {RELATIONS.filter((r) => !exclude.includes(r.id)).map((r) => (
         <button key={r.id} type="button" className={`rel-opt ${value === r.id ? 'on' : ''} role-${r.role}`} onClick={() => onChange(r.id)}>
-          <span>{r.icon}</span>{r.label}
+          <span>{r.icon}</span><b>{r.label}</b>
         </button>
       ))}
     </div>

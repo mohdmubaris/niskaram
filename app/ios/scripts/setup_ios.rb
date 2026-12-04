@@ -7,7 +7,7 @@
 #      SalahMateMonitor - Screen Time: locks/unlocks apps at prayer times while the app is closed
 #      SalahMateShield  - Screen Time: the "Time for salah" screen shown on a locked app
 # Safe to run more than once. Run from app/ios/App:  ruby ../scripts/setup_ios.rb
-# SCREENTIME=off leaves out Screen Time (needed for App Store builds until Apple approves Family Controls).
+# SCREENTIME=off leaves out Screen Time (Family Controls distribution is approved, so it is on by default).
 require 'xcodeproj'
 
 proj = Xcodeproj::Project.open('App.xcodeproj')

@@ -10,7 +10,7 @@ name: iPhone release (TestFlight / App Store)
 #   APPLE_TEAM_ID   your Team ID           }
 #
 # target = testflight  → uploads to App Store Connect (TestFlight, then submit for review there)
-# target = my-devices  → signed only for your registered iPhones, with Screen Time locks (no Apple approval needed);
+# target = my-devices  → signed only for your registered iPhones, with Screen Time locks;
 #                        download the IPA from the run's artifacts
 on:
   workflow_dispatch:
@@ -21,9 +21,9 @@ on:
         options: [testflight, my-devices]
         default: testflight
       screentime:
-        description: Include Screen Time locks in the TestFlight build (only after Apple approves Family Controls distribution)
+        description: Include Screen Time locks (Family Controls distribution is approved; untick only to leave them out)
         type: boolean
-        default: false
+        default: true
 
 concurrency:
   group: ios-release
