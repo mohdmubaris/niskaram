@@ -20,7 +20,7 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>NSWidgetUsesLocation</key>
+	<key>NSWidgetWantsLocation</key>
 	<true/>
 	<key>NSExtension</key>
 	<dict>

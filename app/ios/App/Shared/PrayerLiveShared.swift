@@ -1,6 +1,7 @@
 import Foundation
 import ActivityKit
 import AppIntents
+import WidgetKit
 
 /// The Dynamic Island / lock-screen Live Activity: shared by the app (starts and updates it)
 /// and the widget extension (draws it). The prayer times come from the same App Group data
@@ -109,7 +110,7 @@ enum PrayerLive {
     }
 }
 
-/// "✓ Prayed" button on the Live Activity (iOS 17+). Runs in the app's process.
+/// "✓ Prayed" button on the Live Activity and the "Mark my prayers" widget (iOS 17+). Runs in the app's process.
 @available(iOS 17.0, *)
 struct MarkPrayedIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Mark prayed"
@@ -124,6 +125,7 @@ struct MarkPrayedIntent: LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         PrayerLive.mark(key: key, day: day)
         await PrayerLive.onMark?()
+        WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
 }

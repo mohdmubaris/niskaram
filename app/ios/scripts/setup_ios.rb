@@ -98,7 +98,7 @@ def add_extension(proj, app, embed, name, bundle_id, sources, frameworks, extra_
 end
 
 # Live Activities need iOS 16.2, so the widget extension targets 16.2 (the app itself still runs on 16.0)
-add_extension(proj, app, embed, 'SalahMateWidget', 'app.niskaram.widget', ['SalahMateWidget.swift', 'PrayerLiveActivity.swift'], %w[WidgetKit SwiftUI ActivityKit AppIntents], [live_ref], '16.2')
+add_extension(proj, app, embed, 'SalahMateWidget', 'app.niskaram.widget', ['SalahMateWidget.swift', 'MoreWidgets.swift', 'PrayerLiveActivity.swift'], %w[WidgetKit SwiftUI ActivityKit AppIntents], [live_ref], '16.2')
 if SCREENTIME
   add_extension(proj, app, embed, 'SalahMateMonitor', 'app.niskaram.monitor', ['SalahMonitor.swift'], %w[DeviceActivity ManagedSettings FamilyControls], [shared_ref])
   add_extension(proj, app, embed, 'SalahMateShield', 'app.niskaram.shield', ['SalahShield.swift'], %w[ManagedSettings ManagedSettingsUI])

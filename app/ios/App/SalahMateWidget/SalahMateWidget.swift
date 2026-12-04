@@ -169,7 +169,7 @@ struct SmallContent: View {
                 Text(n.at, style: .timer).font(.system(size: 24, weight: .heavy, design: .rounded)).monospacedDigit().foregroundColor(gold).lineLimit(1).minimumScaleFactor(0.6)
             } else {
                 Text("Open SalahMate").font(.headline).foregroundColor(.white)
-                Text("to set your city").font(.caption).foregroundColor(.white.opacity(0.8))
+                Text("once to load prayer times").font(.caption).foregroundColor(.white.opacity(0.8))
             }
             if let c = e.data?.city, !c.isEmpty { Text(c).font(.system(size: 10, weight: .semibold)).foregroundColor(.white.opacity(0.7)).lineLimit(1) }
         }
@@ -290,6 +290,9 @@ struct SalahMateWidget: Widget {
 struct SalahMateWidgets: WidgetBundle {
     var body: some Widget {
         SalahMateWidget()
+        AdhanCountdownWidget()
+        MarkPrayersWidget()
+        AyahOfHopeWidget()
         SalahMateLiveActivity()
     }
 }
