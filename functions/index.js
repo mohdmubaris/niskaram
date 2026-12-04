@@ -12,18 +12,38 @@ setGlobalOptions({ region: 'asia-south1', maxInstances: 5 })
 
 const REPLY = { prayed: '✅ Already prayed', going: '🕌 Going to pray now', dua: '🤲 JazakAllah, make dua for me' }
 
-/** Send a data message to every device of the given users. Removes dead tokens. */
+const SITE = 'https://niskaram-78425.web.app/'
+
+/**
+ * Send to every device of the given users. Removes dead tokens.
+ * Android gets a data message (our PushService shows it with answer buttons);
+ * iPhone and web get a normal visible notification with the same data attached.
+ */
 async function push(uids, data) {
   const unique = [...new Set(uids.filter(Boolean))]
+  const strData = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v ?? '')]))
   for (const uid of unique) {
     const snap = await db.collection('users').doc(uid).collection('tokens').get()
-    const tokens = snap.docs.map((d) => d.id)
-    if (!tokens.length) continue
-    const res = await getMessaging().sendEachForMulticast({
-      tokens,
-      data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v ?? '')])),
-      android: { priority: 'high', ttl: 6 * 3600 * 1000 },
+    if (snap.empty) continue
+    const messages = snap.docs.map((d) => {
+      const platform = (d.data() || {}).platform || 'android'
+      if (platform === 'android') {
+        return { token: d.id, data: strData, android: { priority: 'high', ttl: 6 * 3600 * 1000 } }
+      }
+      const notification = { title: strData.title || 'SalahMate', body: strData.body || '' }
+      if (platform === 'ios') {
+        return { token: d.id, data: strData, notification, apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default', 'thread-id': strData.kind || 'family' } } } }
+      }
+      return {
+        token: d.id, data: strData,
+        webpush: {
+          headers: { Urgency: 'high', TTL: String(6 * 3600) },
+          notification: { ...notification, icon: `${SITE}icon-512.png`, badge: `${SITE}icon-512.png`, tag: `${strData.kind}-${strData.id}` },
+          fcmOptions: { link: SITE },
+        },
+      }
     })
+    const res = await getMessaging().sendEach(messages)
     await Promise.all(res.responses.map((r, i) => {
       const code = r.error && r.error.code
       if (code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-argument') {

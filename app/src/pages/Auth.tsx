@@ -3,6 +3,7 @@ import { Icon, Star } from '../components/ui'
 import { LANGS, useLang, useT } from '../lib/i18n'
 import { isNative, store } from '../lib/store'
 import { APP_NAME } from '../lib/brand'
+import { platform } from '../lib/native'
 
 export function Splash({ leaving }: { leaving: boolean }) {
   return (
@@ -46,7 +47,9 @@ const ERR: Record<string, string> = {
   'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups and try again.',
   'auth/user-disabled': 'This account has been paused. Contact support if this is a mistake.',
   'needs-cloud': 'This needs cloud accounts, which will be switched on soon. Use email for now.',
-  'native-social-pending': 'Google and Apple sign in on phones arrives in the next build. Please use email for now.',
+  'apple-ios-only': 'Apple sign in is for iPhone. On Android, please use Google or email.',
+  'desktop-social': 'On the computer app, please use email, or sign in with Google on the website.',
+  'auth/account-exists-with-different-credential': 'This email already has an account. Sign in with your email and password.',
 }
 const errText = (e: unknown) => {
   const code = (e as { code?: string; message?: string }).code || (e as Error).message
@@ -80,8 +83,8 @@ export function AuthPage({ initial = 'signup' }: { initial?: 'signin' | 'signup'
   }
 
   const social = async (p: 'google' | 'apple') => {
-    setErr('')
-    try { await store.social(p) } catch (x) { setErr(errText(x)) }
+    setErr(''); setBusy(true)
+    try { await store.social(p) } catch (x) { setErr(errText(x)) } finally { setBusy(false) }
   }
 
   return (
@@ -136,11 +139,11 @@ export function AuthPage({ initial = 'signup' }: { initial?: 'signin' | 'signup'
         <div className="stack" style={{ marginTop: 22 }}>
           <div className="divider">{t('orWith')}</div>
           <div className="row">
-            <button className="btn ghost" onClick={() => social('google')}><Icon.google /> Google</button>
-            <button className="btn ghost" onClick={() => social('apple')}><Icon.apple /> Apple</button>
+            <button className="btn ghost" disabled={busy} onClick={() => social('google')}><Icon.google /> Google</button>
+            {/* Apple sign in works on iPhone and the website; Android uses Google or email. */}
+            {platform !== 'android' && <button className="btn ghost" disabled={busy} onClick={() => social('apple')}><Icon.apple /> Apple</button>}
           </div>
           {!store.cloud && <p className="faint center">{t('demoNote')}</p>}
-          {store.cloud && isNative && <p className="faint center">Google and Apple sign in on phones is coming in the next build.</p>}
         </div>
       )}
     </div>

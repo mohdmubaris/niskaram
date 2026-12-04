@@ -33,6 +33,8 @@ interface NativeApi {
 export interface PushAction { action: string; kind: string; fid: string; id: string; at: number }
 export const Native = registerPlugin<NativeApi>('NiskaramNative')
 export const platform = Capacitor.getPlatform() // 'web' | 'android' | 'ios'
+/** iPhone only: hands widget data to the home-screen / lock-screen widgets (App Group). */
+const WidgetBridge = registerPlugin<{ setData(o: { json: string }): Promise<void> }>('WidgetBridge')
 
 export async function notificationPermission(): Promise<boolean> {
   try {
@@ -160,7 +162,16 @@ export async function pushWidgetData(place: Place, s: PrayerSettings, lang: Lang
     ayahRef: ayah.ref,
     shukr: pickForDay(SHUKR_MESSAGES),
     updated: Date.now(),
+    lat: place.lat,
+    lng: place.lng,
+    // The next 7 days of prayer times, so iPhone widgets keep counting down without opening the app.
+    days: Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(); d.setDate(d.getDate() + i); d.setHours(12, 0, 0, 0)
+      const dt = getTimes(place, s, d)
+      return { sunrise: dt.sunrise.getTime(), times: PRAYERS.map((p) => ({ key: p, name: translate(lang, p), at: dt.times[p].getTime() })) }
+    }),
   }
   await Preferences.set({ key: 'widget', value: JSON.stringify(data) })
   if (platform === 'android') { try { await Native.updateWidget() } catch { /* older build */ } }
+  if (platform === 'ios') { try { await WidgetBridge.setData({ json: JSON.stringify(data) }) } catch { /* older build */ } }
 }

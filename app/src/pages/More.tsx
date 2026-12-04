@@ -7,6 +7,7 @@ import { LANGS, useLang, useT } from '../lib/i18n'
 import { autoMadhab, autoMethod, METHOD_LABELS, type MethodKey } from '../lib/prayer'
 import { store } from '../lib/store'
 import { requestNotifications } from '../lib/native'
+import { enablePush } from '../lib/push'
 import { play } from '../lib/sfx'
 import { Av, photoFromFile } from '../components/Avatar'
 import { PeriodSettings } from '../components/PeriodTracker'
@@ -137,7 +138,7 @@ export function More() {
         <label className="list-item"><span>☀️</span><b className="grow">{t('morningReminder')}</b>
           <input type="checkbox" className="switch" checked={prefs.morningOn} onChange={(e) => setPrefs({ morningOn: e.target.checked })} />
         </label>
-        <button className="list-item" onClick={async () => toast((await requestNotifications()) ? '✅ Notifications on' : 'Please allow notifications in your phone settings')}>
+        <button className="list-item" onClick={async () => { const ok = await requestNotifications(); const fam = await enablePush(user); toast(ok || fam ? '✅ Notifications on, including family reminders' : 'Please allow notifications in your phone or browser settings') }}>
           <span>🔔</span><b className="grow">Allow notifications</b><span className="flip">›</span>
         </button>
       </div>

@@ -16,7 +16,7 @@ const config = {
 /** True when Firebase keys are present. Otherwise the app runs in on-device demo mode. */
 export const cloudEnabled = Boolean(config.apiKey && config.projectId)
 
-let app: FirebaseApp | null = null
+export let app: FirebaseApp | null = null
 export let auth: Auth | null = null
 export let fdb: Firestore | null = null
 

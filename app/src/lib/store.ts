@@ -6,7 +6,7 @@ import { Capacitor } from '@capacitor/core'
 import {
   browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, GoogleAuthProvider,
   OAuthProvider, onAuthStateChanged, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword,
-  signInWithPopup, signOut as fbSignOut, updateProfile as fbUpdateProfile,
+  signInWithCredential, signInWithPopup, signOut as fbSignOut, updateProfile as fbUpdateProfile,
 } from 'firebase/auth'
 import {
   addDoc, arrayRemove, arrayUnion, collection, doc, documentId, getCountFromServer, getDoc, getDocs, limit, onSnapshot,
@@ -155,7 +155,22 @@ export const store = {
 
   async social(provider: 'google' | 'apple') {
     if (!cloudEnabled || !auth) throw new Error('needs-cloud')
-    if (isNative) throw new Error('native-social-pending')
+    if (Capacitor.isNativePlatform()) {
+      // Phones: the system Google / Apple sheet, then hand the token to Firebase.
+      const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication')
+      if (provider === 'google') {
+        const r = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true })
+        if (!r.credential?.idToken) throw Object.assign(new Error('cancelled'), { code: 'auth/popup-closed-by-user' })
+        await signInWithCredential(auth, GoogleAuthProvider.credential(r.credential.idToken, r.credential.accessToken))
+      } else {
+        if (Capacitor.getPlatform() !== 'ios') throw Object.assign(new Error('apple-ios-only'), { code: 'apple-ios-only' })
+        const r = await FirebaseAuthentication.signInWithApple({ skipNativeAuth: true })
+        if (!r.credential?.idToken) throw Object.assign(new Error('cancelled'), { code: 'auth/popup-closed-by-user' })
+        await signInWithCredential(auth, new OAuthProvider('apple.com').credential({ idToken: r.credential.idToken, rawNonce: r.credential.nonce }))
+      }
+      return
+    }
+    if (isNative) throw Object.assign(new Error('desktop-social'), { code: 'desktop-social' })
     const p = provider === 'google' ? new GoogleAuthProvider() : new OAuthProvider('apple.com')
     if (provider === 'apple') { (p as OAuthProvider).addScope('email'); (p as OAuthProvider).addScope('name') }
     await setPersistence(auth, browserLocalPersistence)

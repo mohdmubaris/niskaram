@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "419695657901-0useiu5on4hqptddfuib8q4n5g8e1nj2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.niskaram",
+            "certificate_hash": "408fb1d8be0d4ad71a3db557e6eb93ae67c85250"
+          }
+        },
+        {
           "client_id": "419695657901-78t3ebn091hrvgho4bj84ichgrnpnbtq.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -29,6 +37,13 @@
             {
               "client_id": "419695657901-78t3ebn091hrvgho4bj84ichgrnpnbtq.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "419695657901-kii1npalgv9q3d5l0vd98s7mm0l6q7hu.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "app.niskaram"
+              }
             }
           ]
         }

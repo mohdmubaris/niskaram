@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CLIENT_ID</key>
+	<string>419695657901-kii1npalgv9q3d5l0vd98s7mm0l6q7hu.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.419695657901-kii1npalgv9q3d5l0vd98s7mm0l6q7hu</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>419695657901-0useiu5on4hqptddfuib8q4n5g8e1nj2.apps.googleusercontent.com</string>
+	<key>API_KEY</key>
+	<string>AIzaSyB8mpz8PcTbnfdJ2EemI2-7oVRAcvJN8zk</string>
+	<key>GCM_SENDER_ID</key>
+	<string>419695657901</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>app.niskaram</string>
+	<key>PROJECT_ID</key>
+	<string>niskaram-78425</string>
+	<key>STORAGE_BUCKET</key>
+	<string>niskaram-78425.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:419695657901:ios:bed03cdb7edbe8b7181724</string>
+</dict>
+</plist>

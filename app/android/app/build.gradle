@@ -22,7 +22,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // One fixed key for test builds, so the app's fingerprint stays the same on every build
+    // (Google sign-in is tied to it in Firebase). Use a separate private key for Play Store releases.
+    signingConfigs {
+        test {
+            storeFile file('salahmate-test.p12')
+            storePassword 'salahmate-test'
+            keyAlias 'salahmate'
+            keyPassword 'salahmate-test'
+            storeType 'pkcs12'
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.test
+        }
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

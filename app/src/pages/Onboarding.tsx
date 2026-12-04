@@ -5,6 +5,7 @@ import { useT } from '../lib/i18n'
 import { detectPlace, searchCity, type CityResult } from '../lib/location'
 import { Native, platform, requestNotifications } from '../lib/native'
 import { store } from '../lib/store'
+import { enablePush } from '../lib/push'
 import { GenderStep, WelcomeSlides } from '../components/Welcome'
 
 export function LocationPicker({ onDone }: { onDone?: () => void }) {
@@ -70,7 +71,7 @@ export function Onboarding() {
       <p className="muted center" style={{ margin: '12px 8px 26px' }}>{step === 'location' ? t('permLocBody') : step === 'notifications' ? t('permNotifBody') : t('permUsageBody')}</p>
       <div style={{ marginTop: 'auto' }} className="stack">
         {step === 'location' && <LocationPicker onDone={next} />}
-        {step === 'notifications' && <button className="btn" onClick={async () => { await requestNotifications(); next() }}><Icon.bell /> {t('allow')}</button>}
+        {step === 'notifications' && <button className="btn" onClick={async () => { await requestNotifications(); enablePush(user).catch(() => {}); next() }}><Icon.bell /> {t('allow')}</button>}
         {step === 'usage' && <button className="btn" onClick={async () => { try { await Native.openUsageAccessSettings() } catch { /* ignore */ } next() }}>{t('allow')}</button>}
         <button className="btn ghost" onClick={next}>{step === 'location' && place ? t('continue') : t('skip')}</button>
       </div>
