@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { Confetti, HomeSkeleton, Icon, PRAYER_EMOJI, Ring, toast } from '../components/ui'
 import { ayahForToday } from '../data/duas'
@@ -237,13 +238,14 @@ export function Home() {
           onPick={(s) => set(pick, s)} onClear={() => set(pick, null)} onClose={() => setPick(null)}
         />
       )}
-      {after && !afterOpen && (
+      {after && !afterOpen && createPortal(
         <div className="after-prompt" role="status">
           <span className="ap-ic">📿</span>
           <div className="grow"><b>Stay a minute with Allah?</b><small>The sunnah adhkar after {t(after)}: about 2 minutes.</small></div>
           <button className="btn small accent" onClick={() => setAfterOpen(true)}>Start</button>
           <button className="plc-x" onClick={() => setAfter(null)} aria-label="Not now">×</button>
-        </div>
+        </div>,
+        document.body,
       )}
       {after && afterOpen && (
         <AdhkarFlow

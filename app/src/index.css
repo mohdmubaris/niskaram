@@ -1428,7 +1428,7 @@ button.adm-kpi:hover { transform: translateY(-2px); border-color: rgba(var(--acc
 .ad-done { text-align: center; padding: 26px 8px 8px; animation: rise 0.4s both; }
 
 .after-prompt {
-  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-bottom) + 96px); z-index: 70; width: min(460px, calc(100% - 24px));
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-bottom) + 154px); z-index: 70; width: min(460px, calc(100% - 24px));
   display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
   animation: promptIn 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) both;
 }
@@ -1564,8 +1564,9 @@ button.adm-kpi:hover { transform: translateY(-2px); border-color: rgba(var(--acc
 /* Phones with a notch / Dynamic Island: a frosted strip behind the status bar,
    so the page never scrolls visibly underneath the clock and battery. */
 body::before {
-  content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); z-index: 1000; pointer-events: none;
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  content: ''; position: fixed; top: 0; left: 0; right: 0; width: auto; height: var(--safe-top); z-index: 1000; pointer-events: none;
+  border-radius: 0; filter: none; animation: none; transform: none;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
   backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
 }
 /* Desktop mini widget window (index.html#/mini) */
