@@ -10,14 +10,21 @@ name: iPhone release (TestFlight / App Store)
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: "testflight = upload for TestFlight / App Store · my-devices = signed only for your registered iPhones, with Screen Time locks (no Apple approval needed)"
+        type: choice
+        options: [testflight, my-devices]
+        default: testflight
       screentime:
-        description: Include Screen Time app locks (only after Apple approves Family Controls)
+        description: Include Screen Time app locks in the TestFlight build (only after Apple approves Family Controls distribution)
         type: boolean
         default: false
-      upload:
-        description: Upload to App Store Connect (TestFlight)
-        type: boolean
-        default: true
+
+env:
+  # my-devices builds always include Screen Time (Apple's development permission needs no approval)
+  WITH_SCREENTIME: ${{ (inputs.target == 'my-devices' || inputs.screentime) && 'on' || 'off' }}
+  EXPORT_METHOD: ${{ inputs.target == 'my-devices' && 'debugging' || 'app-store-connect' }}
+  EXPORT_DEST: ${{ inputs.target == 'my-devices' && 'export' || 'upload' }}
 
 permissions:
   contents: read
@@ -58,7 +65,7 @@ jobs:
       - name: Add extensions, privacy manifest and Firebase config
         working-directory: app/ios/App
         env:
-          SCREENTIME: ${{ inputs.screentime && 'on' || 'off' }}
+          SCREENTIME: ${{ env.WITH_SCREENTIME }}
         run: |
           gem install xcodeproj --no-document
           ruby ../scripts/setup_ios.rb
@@ -86,8 +93,8 @@ jobs:
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>${{ inputs.upload && 'upload' || 'export' }}</string>
+            <key>method</key><string>${EXPORT_METHOD}</string>
+            <key>destination</key><string>${EXPORT_DEST}</string>
             <key>teamID</key><string>${TEAM}</string>
             <key>signingStyle</key><string>automatic</string>
             <key>uploadSymbols</key><true/>
@@ -100,5 +107,5 @@ jobs:
             -authenticationKeyPath ~/private_keys/AuthKey_${ASC_KEY_ID}.p8 \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
       - uses: actions/upload-artifact@v4
-        if: ${{ !inputs.upload }}
-        with: { name: SalahMate-appstore-ipa, path: app/ios/App/build/export/*.ipa, retention-days: 3 }
+        if: ${{ inputs.target == 'my-devices' }}
+        with: { name: SalahMate-my-devices-ipa, path: app/ios/App/build/export/*.ipa, retention-days: 7 }
