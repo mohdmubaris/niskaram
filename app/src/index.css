@@ -1912,3 +1912,9 @@ body::after {
 .skin-prev b { height: 18%; border-radius: 6px; border: 1px solid rgba(127, 127, 127, 0.18); }
 .skin-name { font-size: 13px; font-weight: 800; }
 .skin-name small { font-weight: 600; color: var(--text-3); font-size: 10.5px; }
+
+/* Dynamic Island settings (More → Notifications) */
+.live-opts { display: grid; gap: 8px; padding: 2px 4px 12px 44px; }
+.live-opts .row.wrap { flex-wrap: wrap; }
+.live-opts .chip-btn { height: 32px; padding: 0 12px; font-size: 12.5px; }
+.live-opts > small:last-child { line-height: 1.4; }

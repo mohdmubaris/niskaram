@@ -35,9 +35,9 @@ async function registerIos(user: Profile) {
   const perm = await FirebaseMessaging.checkPermissions()
   if (perm.receive !== 'granted' && (await FirebaseMessaging.requestPermissions()).receive !== 'granted') return
   await FirebaseMessaging.removeAllListeners()
-  await FirebaseMessaging.addListener('tokenReceived', ({ token }) => { store.saveToken(user.uid, token, 'ios').catch(() => {}) })
+  await FirebaseMessaging.addListener('tokenReceived', ({ token }) => { localStorage.setItem('nk.fcm', token); store.saveToken(user.uid, token, 'ios').catch(() => {}) })
   const { token } = await FirebaseMessaging.getToken()
-  if (token) await store.saveToken(user.uid, token, 'ios')
+  if (token) { localStorage.setItem('nk.fcm', token); await store.saveToken(user.uid, token, 'ios') }
 }
 
 /** Web push. `ask` = may show the browser permission prompt (only after a tap). */

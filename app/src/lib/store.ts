@@ -194,6 +194,8 @@ export const store = {
     const inbox = await getDocs(collection(fdb, 'users', me.uid, 'inbox')).catch(() => null)
     await Promise.all([...days.docs, ...(tokens?.docs || []), ...(inbox?.docs || [])].map((d) => deleteDoc(d.ref)))
     await deleteDoc(doc(fdb, 'presence', me.uid)).catch(() => {})
+    const live = await getDocs(query(collection(fdb, 'liveActivities'), where('uid', '==', me.uid))).catch(() => null)
+    await Promise.all((live?.docs || []).map((d) => deleteDoc(d.ref).catch(() => {})))
     await deleteDoc(doc(fdb, 'users', me.uid))
     await deleteUser(u)
   },
@@ -455,6 +457,16 @@ export const store = {
   async saveToken(uid: string, token: string, platform: string) {
     if (!(cloudEnabled && fdb)) return
     await setDoc(doc(fdb, 'users', uid, 'tokens', token), { platform, at: Date.now() })
+  },
+
+  /** iPhone Dynamic Island schedule for this device (the server starts the island at the right time). */
+  async saveLive(id: string, data: Record<string, unknown>) {
+    if (!(cloudEnabled && fdb)) return
+    await setDoc(doc(fdb, 'liveActivities', id), data, { merge: true })
+  },
+  async deleteLive(id: string) {
+    if (!(cloudEnabled && fdb)) return
+    await deleteDoc(doc(fdb, 'liveActivities', id)).catch(() => {})
   },
 
   async getRequest(fid: string, id: string): Promise<UnlockRequest | null> {

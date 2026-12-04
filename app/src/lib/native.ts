@@ -50,7 +50,58 @@ export const ScreenTime = registerPlugin<{
 const WidgetBridge = registerPlugin<{
   setData(o: { json: string }): Promise<void>
   takeMarks(): Promise<{ marks: { day: string; key: string }[] }>
+  liveTokens(): Promise<{ start?: string; supported?: boolean }>
 }>('WidgetBridge')
+
+/** Dynamic Island settings (More → Notifications). lead: minutes before the prayer, −1 = always. */
+export interface LiveOpts { on: boolean; lead: number; prayers: string[] }
+const LIVE_URL = 'https://asia-south1-niskaram-78425.cloudfunctions.net/liveToken'
+
+function randomId(bytes: number) {
+  const a = crypto.getRandomValues(new Uint8Array(bytes))
+  return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+/** This iPhone's id and secret for the island schedule (the native side uses them to report its tokens). */
+function liveDevice() {
+  let id = localStorage.getItem('nk.live.id'), key = localStorage.getItem('nk.live.key')
+  if (!id || !key) { id = randomId(18); key = randomId(24); localStorage.setItem('nk.live.id', id); localStorage.setItem('nk.live.key', key) }
+  return { id, key }
+}
+
+/**
+ * iPhone: tells the server when to start the Dynamic Island while the app is closed
+ * (iOS 17.2+ "push to start"). Turning the island off removes the schedule.
+ */
+export async function syncLiveSchedule(uid: string, place: Place, s: PrayerSettings, lang: Lang, log: DayLog, opts: LiveOpts,
+  save: (id: string, data: Record<string, unknown> | null) => Promise<void>) {
+  if (platform !== 'ios') return
+  const { id, key } = liveDevice()
+  if (!opts.on) { await save(id, null).catch(() => {}); return }
+  let start = ''
+  try {
+    let t = await WidgetBridge.liveTokens()
+    if (t.supported === false) return // iOS 16: the island only starts while the app is open
+    // iOS hands out the token a moment after launch
+    if (!t.start) { await new Promise((r) => setTimeout(r, 4000)); t = await WidgetBridge.liveTokens() }
+    start = t.start || ''
+  } catch { return }
+  const fcm = localStorage.getItem('nk.fcm') || ''
+  const now = Date.now()
+  const slots = [0, 1, 2].flatMap((i) => {
+    const d = new Date(); d.setDate(d.getDate() + i); d.setHours(12, 0, 0, 0)
+    const t = getTimes(place, s, d)
+    const day = dayKey(d)
+    return PRAYERS.map((p) => ({
+      key: p, name: translate(lang, p), at: t.times[p].getTime(), day,
+      done: i === 0 && !!log[p as Prayer] && log[p as Prayer] !== 'missed',
+      on: opts.prayers.includes(p),
+    }))
+  })
+  const lead = opts.lead
+  const startOf = (i: number) => lead >= 0 ? slots[i].at - lead * 60000 : i > 0 ? slots[i - 1].at + 45 * 60000 : slots[i].at - 6 * 3600000
+  const nextStart = Math.min(9e15, ...slots.map((x, i) => (x.on && !x.done && startOf(i) > now ? startOf(i) : 9e15)))
+  await save(id, { uid, fcm, start, key, lead, slots, nextStart, city: (place.city || '').slice(0, 80), updated: now }).catch(() => {})
+}
 
 /** iPhone: prayers marked with "✓ Prayed" on the Dynamic Island while the app was closed. */
 export async function takeLiveMarks(): Promise<{ day: string; key: Prayer }[]> {
@@ -173,7 +224,7 @@ export async function scheduleNotifications(place: Place, s: PrayerSettings, lan
 }
 
 /** Data for all home-screen widgets (Android reads it from SharedPreferences "CapacitorStorage"). */
-export async function pushWidgetData(place: Place, s: PrayerSettings, lang: Lang, log: DayLog, weather: Weather | null, live = true) {
+export async function pushWidgetData(place: Place, s: PrayerSettings, lang: Lang, log: DayLog, weather: Weather | null, live: LiveOpts = { on: true, lead: 10, prayers: [...PRAYERS] }) {
   if (platform === 'web') return
   const t = getTimes(place, s)
   const ayah = ayahForToday()
@@ -193,8 +244,11 @@ export async function pushWidgetData(place: Place, s: PrayerSettings, lang: Lang
     updated: Date.now(),
     lat: place.lat,
     lng: place.lng,
-    /** iPhone: show the prayer Live Activity (Dynamic Island + lock screen) */
-    live,
+    /** iPhone: the prayer Live Activity (Dynamic Island + lock screen) and when it shows */
+    live: live.on,
+    liveLead: live.lead,
+    livePrayers: live.prayers,
+    ...(platform === 'ios' ? { lid: liveDevice().id, lkey: liveDevice().key, lurl: LIVE_URL } : {}),
     // The next 7 days of prayer times, so iPhone widgets keep counting down without opening the app.
     days: Array.from({ length: 7 }, (_, i) => {
       const d = new Date(); d.setDate(d.getDate() + i); d.setHours(12, 0, 0, 0)

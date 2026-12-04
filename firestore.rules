@@ -141,6 +141,26 @@ service cloud.firestore {
       }
     }
 
+    // iPhone Dynamic Island schedule for one device (the server starts and ends the island).
+    // The owner writes the schedule; the tokens the server sends with stay server-side fields.
+    match /liveActivities/{id} {
+      function liveOk() {
+        let d = request.resource.data;
+        return d.uid == request.auth.uid
+          && d.keys().hasOnly(['uid', 'fcm', 'start', 'key', 'lead', 'slots', 'nextStart', 'city', 'updated',
+                               'sentAt', 'endAt', 'update', 'state'])
+          && d.fcm is string && d.fcm.size() <= 400 && d.start is string && d.start.size() <= 400
+          && d.key is string && d.key.size() >= 16 && d.key.size() <= 128
+          && d.lead is number && d.slots is list && d.slots.size() <= 40
+          && d.nextStart is number && d.city is string && d.city.size() <= 80 && d.updated is number;
+      }
+      allow read, delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn() && liveOk()
+        && !request.resource.data.keys().hasAny(['sentAt', 'endAt', 'update', 'state']);
+      allow update: if signedIn() && resource.data.uid == request.auth.uid && liveOk()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['sentAt', 'endAt', 'update', 'state']);
+    }
+
     // Usage heartbeat (country, device, last seen) for the owner's analytics. Private to admins.
     match /presence/{uid} {
       allow read: if isAdmin();

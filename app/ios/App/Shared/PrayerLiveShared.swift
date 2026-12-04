@@ -35,7 +35,13 @@ enum PrayerLive {
 
     private struct P: Codable { let key: String; let name: String; let at: Double; let done: Bool? }
     private struct D: Codable { let times: [P] }
-    private struct Data_: Codable { let city: String?; let times: [P]?; let days: [D]?; let live: Bool? }
+    private struct Data_: Codable {
+        let city: String?; let times: [P]?; let days: [D]?; let live: Bool?
+        /// minutes before a prayer the island starts (−1 = always); which prayers get it
+        let liveLead: Int?; let livePrayers: [String]?
+        /// this iPhone's id + secret for reporting Live Activity tokens to the server
+        let lid: String?; let lkey: String?; let lurl: String?
+    }
 
     private static func load() -> Data_? {
         guard let s = defaults.string(forKey: "widget"), let d = s.data(using: .utf8) else { return nil }
@@ -43,6 +49,13 @@ enum PrayerLive {
     }
 
     static func liveEnabled() -> Bool { load()?.live ?? false }
+
+    /// Where to report Live Activity push tokens (so the server can start / end the island).
+    static func server() -> (url: URL, id: String, key: String)? {
+        guard let d = load(), let u = d.lurl, let url = URL(string: u), url.scheme == "https",
+              let id = d.lid, let key = d.lkey else { return nil }
+        return (url, id, key)
+    }
 
     static func dayKey(_ d: Date) -> String {
         let f = DateFormatter()
@@ -76,13 +89,12 @@ enum PrayerLive {
     static func compute(now: Date = Date()) -> (PrayerActivityAttributes.ContentState, Date)? {
         guard let data = load() else { return nil }
         let cal = Calendar.current
+        let lead = data.liveLead ?? 10
+        let chosen = Set(data.livePrayers ?? ["fajr", "dhuhr", "asr", "maghrib", "isha"])
         var slots: [(p: P, at: Date)] = []
         for d in data.days ?? [] { for p in d.times { slots.append((p, Date(timeIntervalSince1970: p.at / 1000))) } }
         if slots.isEmpty { for p in data.times ?? [] { slots.append((p, Date(timeIntervalSince1970: p.at / 1000))) } }
         slots.sort { $0.at < $1.at }
-        guard let ni = slots.firstIndex(where: { $0.at > now }) else { return nil }
-        let next = slots[ni]
-        let prev = ni > 0 ? slots[ni - 1] : nil
 
         let today = dayKey(now)
         let marked = Set(defaults.stringArray(forKey: "la.done.\(today)") ?? [])
@@ -95,17 +107,31 @@ enum PrayerLive {
         let names = todays.map { $0.p.name }
         let dots = todays.map { isDone($0.p.key) }
         let city = data.city ?? ""
+        func after(_ i: Int) -> (p: P, at: Date) { i + 1 < slots.count ? slots[i + 1] : slots[i] }
 
-        if let p = prev, cal.isDate(p.at, inSameDayAs: now), now.timeIntervalSince(p.at) < nowWindow, !isDone(p.p.key) {
-            let prevPrev = ni > 1 ? slots[ni - 2].at : p.at.addingTimeInterval(-3600)
-            let s = PrayerActivityAttributes.ContentState(mode: "now", key: p.p.key, name: p.p.name, at: p.at, prevAt: prevPrev,
-                                                          nextName: next.p.name, nextAt: next.at, day: today, names: names, dots: dots, city: city)
-            return (s, min(p.at.addingTimeInterval(nowWindow), next.at))
+        // 1. It's prayer time (a chosen prayer started less than 45 minutes ago and isn't marked yet)
+        if let pi = slots.lastIndex(where: { $0.at <= now }) {
+            let p = slots[pi]
+            if chosen.contains(p.p.key), cal.isDate(p.at, inSameDayAs: now), now.timeIntervalSince(p.at) < nowWindow, !isDone(p.p.key) {
+                let n = after(pi)
+                let s = PrayerActivityAttributes.ContentState(mode: "now", key: p.p.key, name: p.p.name, at: p.at, prevAt: p.at,
+                                                              nextName: n.p.name, nextAt: n.at, day: today, names: names, dots: dots, city: city)
+                return (s, min(p.at.addingTimeInterval(nowWindow), n.at > p.at ? n.at : p.at.addingTimeInterval(nowWindow)))
+            }
         }
-        let from = prev?.at ?? next.at.addingTimeInterval(-3 * 3600)
-        let after = ni + 1 < slots.count ? slots[ni + 1] : next
+        // 2. Counting down to the next chosen prayer, only inside the chosen window (e.g. 10 minutes before)
+        guard let ni = slots.firstIndex(where: { $0.at > now && chosen.contains($0.p.key) }) else { return nil }
+        let next = slots[ni]
+        let from: Date
+        if lead >= 0 {
+            if next.at.timeIntervalSince(now) > Double(lead) * 60 { return nil }
+            from = next.at.addingTimeInterval(-Double(lead) * 60)
+        } else {
+            from = ni > 0 ? slots[ni - 1].at : next.at.addingTimeInterval(-3 * 3600)
+        }
+        let n = after(ni)
         let s = PrayerActivityAttributes.ContentState(mode: "next", key: next.p.key, name: next.p.name, at: next.at, prevAt: from,
-                                                      nextName: after.p.name, nextAt: after.at, day: dayKey(next.at), names: names, dots: dots, city: city)
+                                                      nextName: n.p.name, nextAt: n.at, day: dayKey(next.at), names: names, dots: dots, city: city)
         return (s, next.at)
     }
 }

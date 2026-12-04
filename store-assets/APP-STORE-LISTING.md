@@ -109,8 +109,10 @@ App Store Connect → App Privacy → Get Started. **Data used to track you: non
 ```
 SalahMate is a free, ad-free Islamic prayer app for families.
 
-Sign in: please use the demo account below. It already belongs to a sample family
-(parent role) so you can see the Family tab, reminders, the prayer calendar and parental controls.
+Sign in: please use the demo account in the Sign-In fields (parent). It already belongs to a
+sample family, so you can see the Family tab, reminders, the prayer calendar and parental controls.
+A second demo account (child in the same family) lets you test reminders between two devices:
+  Email: review.child@101dxb.com   Password: <same style, written here before submitting>
 
 Features that need a second device or a specific time:
 - Family reminders / voice notes arrive as push notifications on the other member's phone.
@@ -123,4 +125,7 @@ Features that need a second device or a specific time:
 Location is used only to calculate prayer times and the Qibla direction.
 Privacy policy: https://niskaram-78425.web.app/privacy.html
 ```
-Demo account (create it before submitting; see CHECKLIST step 9): email `review@…`, password, filled into the Sign-In Information fields.
+Demo accounts (create them before submitting; see CHECKLIST step 9):
+- Parent: `review@101dxb.com` → its email + password go into the Sign-In Information fields.
+- Child: `review.child@101dxb.com` → its email + password go into the Notes above.
+- Contact phone for App Review: +971 55 877 9463 (private, only Apple sees it).

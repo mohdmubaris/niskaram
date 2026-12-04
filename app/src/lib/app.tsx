@@ -39,6 +39,10 @@ interface Prefs extends PrayerSettings {
   adhanOn: boolean
   /** iPhone: next-prayer countdown in the Dynamic Island and on the lock screen (on by default) */
   liveActivity: boolean
+  /** minutes before a prayer the Dynamic Island starts counting down (-1 = always, from the last prayer) */
+  liveLead: number
+  /** which prayers get the Dynamic Island */
+  livePrayers: string[]
   /** show points, levels and badges (on by default; points keep counting while hidden) */
   rewardsOn: boolean
   onboarded: boolean
@@ -55,6 +59,8 @@ const DEFAULT_PREFS: Prefs = {
   morningOn: true,
   adhanOn: true,
   liveActivity: true,
+  liveLead: 10,
+  livePrayers: ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'],
   rewardsOn: true,
   method: 'auto',
   madhab: 'auto',

@@ -4,7 +4,7 @@ import { Icon, Sheet, toast } from '../components/ui'
 import { ACCENTS, useApp } from '../lib/app'
 import { APP_NAME } from '../lib/brand'
 import { LANGS, useLang, useT } from '../lib/i18n'
-import { autoMadhab, autoMethod, METHOD_LABELS, type MethodKey } from '../lib/prayer'
+import { autoMadhab, autoMethod, METHOD_LABELS, PRAYERS, type MethodKey } from '../lib/prayer'
 import { isNative, store } from '../lib/store'
 import { platform, requestNotifications } from '../lib/native'
 import { enablePush } from '../lib/push'
@@ -154,12 +154,7 @@ export function More() {
           <button type="button" className="icon-btn" aria-label="Play the adhan" onClick={(e) => { e.preventDefault(); previewAdhan() }}>▶</button>
           <input type="checkbox" className="switch" checked={prefs.adhanOn !== false} onChange={(e) => setPrefs({ adhanOn: e.target.checked })} />
         </label>
-        {platform === 'ios' && (
-          <label className="list-item" style={{ cursor: 'pointer' }}><span>🏝️</span>
-            <div className="grow"><b>Dynamic Island countdown</b><p className="faint">The next prayer counts down at the top of your iPhone and on the lock screen, with a “Prayed” button at adhan time</p></div>
-            <input type="checkbox" className="switch" checked={prefs.liveActivity !== false} onChange={(e) => setPrefs({ liveActivity: e.target.checked })} />
-          </label>
-        )}
+        {platform === 'ios' && <LiveSettings />}
         <label className="list-item"><Icon.bell /><b className="grow">{t('reminder')}</b>
           <select className="input" style={{ width: 'auto', height: 40 }} value={prefs.reminderMin} onChange={(e) => setPrefs({ reminderMin: Number(e.target.value) })}>{[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m ? `${m} ${t('minutes')}` : 'Off'}</option>)}</select>
         </label>
@@ -202,6 +197,54 @@ export function More() {
         <h2 style={{ marginBottom: 14 }}>{t('location')}</h2>
         <LocationPicker onDone={() => setLocOpen(false)} />
       </Sheet>
+    </div>
+  )
+}
+
+const LEADS = [5, 10, 15, 30, 60, -1]
+
+/** iPhone: Dynamic Island / lock-screen countdown: on or off, how early it starts, and for which prayers. */
+function LiveSettings() {
+  const { prefs, setPrefs } = useApp()
+  const t = useT()
+  const on = prefs.liveActivity !== false
+  const lead = prefs.liveLead ?? 10
+  const chosen = prefs.livePrayers || [...PRAYERS]
+  const toggle = (p: string) => {
+    const next = chosen.includes(p) ? chosen.filter((x) => x !== p) : PRAYERS.filter((x) => x === p || chosen.includes(x))
+    if (next.length) setPrefs({ livePrayers: next })
+  }
+  return (
+    <div className="live-set">
+      <label className="list-item" style={{ cursor: 'pointer' }}><span>🏝️</span>
+        <div className="grow"><b>Dynamic Island countdown</b>
+          <p className="faint">{on
+            ? lead < 0 ? 'Always shows the next prayer at the top of your iPhone and on the lock screen'
+              : `Appears ${lead} minutes before each prayer, counts down to the adhan, then shows a “Prayed” button`
+            : 'Off: nothing shows in the Dynamic Island or on the lock screen'}</p>
+        </div>
+        <input type="checkbox" className="switch" checked={on} onChange={(e) => setPrefs({ liveActivity: e.target.checked })} />
+      </label>
+      {on && (
+        <div className="live-opts">
+          <small className="faint">Start</small>
+          <div className="row wrap" style={{ gap: 6 }}>
+            {LEADS.map((m) => (
+              <button key={m} type="button" className={`chip-btn ${lead === m ? 'on' : ''}`} onClick={() => setPrefs({ liveLead: m })}>
+                {m < 0 ? 'Always' : m === 60 ? '1 hour before' : `${m} min before`}
+              </button>
+            ))}
+          </div>
+          <small className="faint">For</small>
+          <div className="row wrap" style={{ gap: 6 }}>
+            {PRAYERS.map((p) => (
+              <button key={p} type="button" className={`chip-btn ${chosen.includes(p) ? 'on' : ''}`} onClick={() => toggle(p)}
+                aria-pressed={chosen.includes(p)}>{t(p)}</button>
+            ))}
+          </div>
+          <small className="faint">Ends by itself 45 minutes after the adhan, or as soon as you tap “Prayed”. Needs notifications on.</small>
+        </div>
+      )}
     </div>
   )
 }

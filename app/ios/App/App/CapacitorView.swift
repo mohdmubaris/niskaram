@@ -31,7 +31,8 @@ public class WidgetBridgePlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "WidgetBridge"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "setData", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "takeMarks", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "takeMarks", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "liveTokens", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func setData(_ call: CAPPluginCall) {
@@ -46,5 +47,17 @@ public class WidgetBridgePlugin: CAPPlugin, CAPBridgedPlugin {
     /// Prayers marked with "✓ Prayed" on the Dynamic Island while the app was closed.
     @objc func takeMarks(_ call: CAPPluginCall) {
         call.resolve(["marks": PrayerLive.takePending()])
+    }
+
+    /// The Dynamic Island "push to start" token (iOS 17.2+), for the server schedule.
+    @objc func liveTokens(_ call: CAPPluginCall) {
+        var r: [String: Any] = [:]
+        if #available(iOS 17.2, *) {
+            r["supported"] = true
+            if let t = LiveActivityController.startToken() { r["start"] = t }
+        } else {
+            r["supported"] = false
+        }
+        call.resolve(r)
     }
 }
