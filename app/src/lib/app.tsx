@@ -32,6 +32,8 @@ interface Prefs extends PrayerSettings {
   shukrOn: boolean
   shukrTime: string
   morningOn: boolean
+  /** play the 20-second adhan at each prayer time (on by default) */
+  adhanOn: boolean
   onboarded: boolean
 }
 
@@ -43,6 +45,7 @@ const DEFAULT_PREFS: Prefs = {
   shukrOn: true,
   shukrTime: '21:00',
   morningOn: true,
+  adhanOn: true,
   method: 'auto',
   madhab: 'auto',
   reminderMin: 10,

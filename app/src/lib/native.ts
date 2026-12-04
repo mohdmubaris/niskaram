@@ -105,13 +105,15 @@ async function ensureChannels() {
   if (channelsReady || platform !== 'android') return
   channelsReady = true
   const base = { visibility: 1 as const, vibration: true, lights: true, lightColor: '#22A56C' }
-  await LocalNotifications.createChannel({ id: 'adhan', name: 'Prayer times (adhan)', description: 'At the start of each prayer', importance: 5, ...base })
+  await LocalNotifications.createChannel({ id: 'adhan', name: 'Prayer times (quiet)', description: 'At the start of each prayer, normal sound', importance: 5, ...base })
+  // Android fixes a channel's sound when it is created, so the adhan has its own channel.
+  await LocalNotifications.createChannel({ id: 'adhan_voice', name: 'Prayer times (adhan)', description: 'Plays the adhan at the start of each prayer', importance: 5, sound: 'adhan.wav', ...base })
   await LocalNotifications.createChannel({ id: 'before', name: 'Before prayer', description: 'A few minutes before each prayer', importance: 4, ...base })
   await LocalNotifications.createChannel({ id: 'check', name: 'Have you prayed?', description: 'A gentle check-in after each prayer time', importance: 5, ...base })
   await LocalNotifications.createChannel({ id: 'shukr', name: 'Shukr & daily reminders', description: 'Gratitude and morning reminders', importance: 3, ...base })
 }
 
-export interface ReminderPrefs { beforeMin: number; checkAfterMin: number; logged?: DayLog; shukrOn: boolean; shukrTime: string; morningOn: boolean }
+export interface ReminderPrefs { beforeMin: number; checkAfterMin: number; logged?: DayLog; shukrOn: boolean; shukrTime: string; morningOn: boolean; adhanOn?: boolean }
 
 /** Schedules the next 3 days: before-prayer + adhan reminders, evening shukr, and a morning reminder. Re-run on every app open. */
 export async function scheduleNotifications(place: Place, s: PrayerSettings, lang: Lang, r: ReminderPrefs) {
@@ -121,7 +123,7 @@ export async function scheduleNotifications(place: Place, s: PrayerSettings, lan
     await ensureActions()
     const pending = await LocalNotifications.getPending()
     if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) })
-    type N = { id: number; title: string; body: string; channelId?: string; actionTypeId?: string; extra?: Record<string, string>; schedule: { at: Date; allowWhileIdle: boolean } }
+    type N = { id: number; title: string; body: string; channelId?: string; sound?: string; actionTypeId?: string; extra?: Record<string, string>; schedule: { at: Date; allowWhileIdle: boolean } }
     const list: N[] = []
     const now = Date.now()
     const add = (n: N) => { if (n.schedule.at.getTime() > now) list.push(n) }
@@ -138,7 +140,9 @@ export async function scheduleNotifications(place: Place, s: PrayerSettings, lan
           extra: { kind: 'check', prayer: p, day: dayKey(date) },
           schedule: { at: new Date(at.getTime() + r.checkAfterMin * 60000), allowWhileIdle: true },
         })
-        add({ id: d * 100 + i * 2 + 2, channelId: 'adhan', title: `It’s time for ${name} 🕌`, body: 'Hayya ‘ala-s-salah. Come to prayer.', schedule: { at, allowWhileIdle: true } })
+        // The 20-second adhan plays as the notification sound, even when the app is closed or the phone is locked.
+        const adhan = r.adhanOn !== false
+        add({ id: d * 100 + i * 2 + 2, channelId: adhan ? 'adhan_voice' : 'adhan', ...(adhan ? { sound: 'adhan.wav' } : {}), title: `It’s time for ${name} 🕌`, body: 'Hayya ‘ala-s-salah. Come to prayer.', schedule: { at, allowWhileIdle: true } })
       })
       if (r.shukrOn) {
         const [hh, mm] = r.shukrTime.split(':').map(Number)

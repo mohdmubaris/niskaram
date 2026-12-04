@@ -24,6 +24,12 @@ unless app_group.files.any? { |f| f.path == 'GoogleService-Info.plist' }
   puts 'Added GoogleService-Info.plist'
 end
 file_in(app_group, 'App.entitlements')
+
+# The adhan clip, used as the prayer-time notification sound
+if File.exist?('App/adhan.wav') && !app_group.files.any? { |f| f.path == 'adhan.wav' }
+  app.resources_build_phase.add_file_reference(app_group.new_reference('adhan.wav'))
+  puts 'Added adhan.wav'
+end
 app.build_configurations.each { |c| c.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'App/App.entitlements' }
 
 # App-side Screen Time code

@@ -8,6 +8,7 @@ import { autoMadhab, autoMethod, METHOD_LABELS, type MethodKey } from '../lib/pr
 import { store } from '../lib/store'
 import { requestNotifications } from '../lib/native'
 import { enablePush } from '../lib/push'
+import { previewAdhan } from '../lib/adhan'
 import { play } from '../lib/sfx'
 import { Av, photoFromFile } from '../components/Avatar'
 import { PeriodSettings } from '../components/PeriodTracker'
@@ -125,6 +126,11 @@ export function More() {
 
       <div className="card">
         <h3>{t('notifications')}</h3>
+        <label className="list-item" style={{ cursor: 'pointer' }}><span>🕌</span>
+          <div className="grow"><b>Adhan at prayer times</b><p className="faint">Plays the adhan (20 seconds), even when the app is closed or the phone is locked</p></div>
+          <button type="button" className="icon-btn" aria-label="Play the adhan" onClick={(e) => { e.preventDefault(); previewAdhan() }}>▶</button>
+          <input type="checkbox" className="switch" checked={prefs.adhanOn !== false} onChange={(e) => setPrefs({ adhanOn: e.target.checked })} />
+        </label>
         <label className="list-item"><Icon.bell /><b className="grow">{t('reminder')}</b>
           <select className="input" style={{ width: 'auto', height: 40 }} value={prefs.reminderMin} onChange={(e) => setPrefs({ reminderMin: Number(e.target.value) })}>{[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m ? `${m} ${t('minutes')}` : 'Off'}</option>)}</select>
         </label>

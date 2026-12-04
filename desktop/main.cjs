@@ -37,7 +37,7 @@ function createWindow() {
     title: 'SalahMate',
     icon: ICON,
     autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
   })
   guardLinks(mainWin)
   mainWin.on('closed', () => { mainWin = null })
@@ -64,7 +64,7 @@ function toggleWidget(force) {
     frame: false, transparent: true, resizable: false, alwaysOnTop: true, skipTaskbar: true,
     maximizable: false, minimizable: false, fullscreenable: false, hasShadow: true,
     title: 'SalahMate widget', icon: ICON,
-    webPreferences: { contextIsolation: true, sandbox: true },
+    webPreferences: { contextIsolation: true, sandbox: true, autoplayPolicy: 'no-user-gesture-required' }, // plays the adhan
   })
   widgetWin.setAlwaysOnTop(true, 'floating')
   guardLinks(widgetWin)

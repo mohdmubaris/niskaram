@@ -7,6 +7,7 @@ import { Icon, Star, ToastHost } from './components/ui'
 import { AppProvider, useApp } from './lib/app'
 import { useT } from './lib/i18n'
 import { haptic } from './lib/haptics'
+import { useAdhanAtPrayerTimes } from './lib/adhan'
 import { isNative, store } from './lib/store'
 import { Admin } from './pages/Admin'
 import { AuthPage, Splash } from './pages/Auth'
@@ -51,8 +52,9 @@ function TabBar() {
 }
 
 function Shell() {
-  const { user, authReady, prefs } = useApp()
+  const { user, authReady, prefs, place } = useApp()
   const { pathname } = useLocation()
+  useAdhanAtPrayerTimes(user ? place : null, prefs, prefs.adhanOn !== false)
   const [minSplash, setMinSplash] = useState(true)
   const [splashGone, setSplashGone] = useState(false)
   const [forceGo, setForceGo] = useState(false)

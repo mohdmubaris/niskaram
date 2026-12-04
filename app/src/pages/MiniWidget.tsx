@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { PRAYER_EMOJI } from '../components/ui'
 import { cachedPlace } from '../lib/location'
 import { fmtTime, getTimes, nextPrayer, PRAYERS, type PrayerSettings } from '../lib/prayer'
+import { useAdhanAtPrayerTimes } from '../lib/adhan'
 
 const NAME: Record<string, string> = { fajr: 'Fajr', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' }
 
@@ -21,6 +22,9 @@ export function MiniWidget() {
     return { method: p.method || 'auto', madhab: p.madhab || 'auto' } as PrayerSettings
   }, [tick])
   useEffect(() => { document.documentElement.classList.add('mini-doc') }, [])
+  // The desktop widget stays open in the background, so it plays the adhan at prayer times.
+  const adhanOn = useMemo(() => JSON.parse(localStorage.getItem('nk.prefs') || '{}').adhanOn !== false, [tick])
+  useAdhanAtPrayerTimes(place, settings, adhanOn)
 
   if (!place) return <div className="mini"><b>SalahMate</b><p>Open the app once to set your city.</p></div>
   const times = getTimes(place, settings, now)

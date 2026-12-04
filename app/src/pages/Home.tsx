@@ -102,8 +102,8 @@ export function Home() {
   const pauseReminders = period.active || !!log?.excused
   useEffect(() => {
     if (!place) return
-    scheduleNotifications(place, prefs, lang, { beforeMin: pauseReminders ? 0 : prefs.reminderMin, checkAfterMin: pauseReminders ? 0 : prefs.checkAfterMin, logged: log || undefined, shukrOn: prefs.shukrOn, shukrTime: prefs.shukrTime, morningOn: prefs.morningOn })
-  }, [place, prefs.method, prefs.madhab, prefs.reminderMin, prefs.checkAfterMin, prefs.shukrOn, prefs.shukrTime, prefs.morningOn, lang, log === null, pauseReminders]) // eslint-disable-line react-hooks/exhaustive-deps
+    scheduleNotifications(place, prefs, lang, { beforeMin: pauseReminders ? 0 : prefs.reminderMin, checkAfterMin: pauseReminders ? 0 : prefs.checkAfterMin, logged: log || undefined, shukrOn: prefs.shukrOn, shukrTime: prefs.shukrTime, morningOn: prefs.morningOn, adhanOn: prefs.adhanOn !== false && !pauseReminders })
+  }, [place, prefs.method, prefs.madhab, prefs.reminderMin, prefs.checkAfterMin, prefs.shukrOn, prefs.shukrTime, prefs.morningOn, prefs.adhanOn, lang, log === null, pauseReminders]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (place && log) pushWidgetData(place, prefs, lang, log, weather) }, [place, done, lang, weather]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const ayah = ayahForToday(content.extraAyahs)
