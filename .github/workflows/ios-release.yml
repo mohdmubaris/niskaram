@@ -139,7 +139,9 @@ jobs:
                   body = r.read()
                   return json.loads(body) if body else {}
           data = call("GET", "https://api.appstoreconnect.apple.com/v1/certificates?limit=200&filter[certificateType]=DEVELOPMENT,IOS_DEVELOPMENT")["data"]
-          old = [c for c in data if c["attributes"].get("name") == "Created via API"]
+          for c in data:
+              a = c["attributes"]; print(" ", a.get("certificateType"), "|", a.get("name"), "|", a.get("displayName"))
+          old = [c for c in data if "Created via API" in (str(c["attributes"].get("name")) + str(c["attributes"].get("displayName")))]
           print(f"{len(data)} development certificates, {len(old)} left by earlier builds")
           for c in old:
               try:
