@@ -153,6 +153,33 @@ function PointsChoice({ value, onChange }: { value: boolean; onChange: (v: boole
   )
 }
 
+const ROLE_GROUPS: { role: Role; title: string; hint: string }[] = [
+  { role: 'parent', title: '👨‍👩 Parents & elders', hint: 'See the children’s salah, lock their apps, approve requests and set roles' },
+  { role: 'child', title: '🧒 Children', hint: 'Always share their salah; apps can be locked until they pray' },
+  { role: 'adult', title: '🤝 Family', hint: 'Share by choice; no controls over others' },
+]
+
+/** The role sheet: relations grouped by what they can do. */
+function GroupedRelationPicker({ value, onChange }: { value?: Relation; onChange: (r: Relation) => void }) {
+  return (
+    <div className="stack" style={{ gap: 14 }}>
+      {ROLE_GROUPS.map((g) => (
+        <div key={g.role} className={`rel-group role-${g.role}`}>
+          <b>{g.title}</b>
+          <p className="faint" style={{ fontSize: 12, margin: '2px 0 8px' }}>{g.hint}</p>
+          <div className="rel-grid">
+            {RELATIONS.filter((r) => r.role === g.role).map((r) => (
+              <button key={r.id} type="button" className={`rel-opt ${value === r.id ? 'on' : ''} role-${r.role}`} onClick={() => onChange(r.id)}>
+                <span>{r.icon}</span><b>{r.label}</b>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** Chips for Father, Mother, Son, Daughter… */
 function RelationPicker({ value, onChange, exclude = [] }: { value?: Relation; onChange: (r: Relation) => void; exclude?: Relation[] }) {
   return (
@@ -421,11 +448,12 @@ export function FamilyPage() {
         {roleFor && (
           <div className="stack">
             <div className="row" style={{ gap: 12 }}><div className="avatar"><Av p={roleFor} /></div><div><h2>{roleFor.name}</h2><p className="faint">Who is {roleFor.uid === user.uid ? 'you' : roleFor.name.split(' ')[0]} in this family?</p></div></div>
-            <RelationPicker value={(fam.roles?.[roleFor.uid] || roleFor.relation) as Relation | undefined} onChange={async (r) => {
-              await store.setMemberRelation(fam.id, roleFor.uid, r)
-              toast(`${roleFor.name.split(' ')[0]} is now ${relationById(r)?.label}`); setRoleFor(null)
+            <GroupedRelationPicker value={(fam.roles?.[roleFor.uid] || roleFor.relation) as Relation | undefined} onChange={async (r) => {
+              try {
+                await store.setMemberRelation(fam.id, roleFor.uid, r)
+                toast(`${roleFor.name.split(' ')[0]} is now ${relationById(r)?.label} 🤍`); setRoleFor(null)
+              } catch { toast('Couldn’t change it. Only parents can set roles.') }
             }} />
-            <p className="faint" style={{ fontSize: 12 }}>Parents and elders (father, mother, grandparents, guardian) manage the children’s phones and approve their requests. Children always share their salah and need a parent’s OK to leave. Brothers, sisters, uncles and others are family members without controls.</p>
           </div>
         )}
       </Sheet>

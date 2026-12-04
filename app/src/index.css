@@ -840,6 +840,7 @@ input.switch:checked::after { transform: translateX(20px); }
 }
 .rel-opt span { font-size: 22px; line-height: 1; }
 .rel-opt b { font: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rel-group { padding: 12px; border-radius: 18px; background: color-mix(in srgb, var(--surface-2) 55%, transparent); border: 1px solid var(--border); }
 .rel-opt.on { border-color: var(--accent-strong); background: var(--accent-100); }
 .rel-opt.role-parent.on { border-color: var(--green-500); background: color-mix(in srgb, var(--green-500) 14%, var(--surface-2)); }
 
