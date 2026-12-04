@@ -413,7 +413,7 @@ export function DonationEditor({ content }: { content: AppContent }) {
       </div>
       <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
         <button className="btn grow" onClick={save}>Save</button>
-        {url.trim() && valid && <a className="btn ghost" href={url.trim()} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>Test link ↗</a>}
+        {url.trim() && valid && <a className="btn ghost" href={url.trim()} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>Open link ↗</a>}
         {live && <button className="btn ghost" onClick={async () => { setUrl(''); await store.saveContent({ donationUrl: '' }); toast('Donation button hidden') }}>Remove</button>}
       </div>
     </div>

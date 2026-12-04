@@ -172,12 +172,6 @@ export function QiblaPage() {
       <p className="faint center">
         {mode === 'none' ? (window.isSecureContext ? t('noCompass') : t('needHttps')) : live ? (stale ? 'Compass paused. Move your phone a little to wake it up.' : shaky ? t('calibrate') : t('qiblaHint')) : t('qiblaHint')}
       </p>
-      {live && (
-        <p className="faint center" style={{ fontSize: 12 }}>
-          {accuracy !== null && accuracy >= 0 ? `Compass accuracy ±${Math.round(accuracy)}° · ` : ''}
-          Keep away from metal, magnets and phone cases with magnets. If it drifts, wave the phone in a figure 8.
-        </p>
-      )}
     </div>
   )
 }

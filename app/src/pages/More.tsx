@@ -158,7 +158,7 @@ export function More() {
           }
         }}>Delete my account</button>
       )}
-      <p className="faint center">{t('about')}<br />v{__APP_VERSION__}{store.cloud ? '' : ' · demo mode'}<br /><span style={{ fontSize: 11, userSelect: 'all' }}>Account ID: {user.uid}</span></p>
+      <p className="faint center">{t('about')}<br />v{__APP_VERSION__}{store.cloud ? '' : ' · demo mode'}</p>
 
       <Sheet open={locOpen} onClose={() => setLocOpen(false)}>
         <h2 style={{ marginBottom: 14 }}>{t('location')}</h2>

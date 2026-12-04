@@ -42,7 +42,7 @@ const ERR: Record<string, string> = {
   'auth/timeout': 'This is taking too long. Check your connection and try again.',
   'auth/missing-email': 'Please enter your email.',
   'auth/network-request-failed': 'No connection. Check your internet and try again.',
-  'auth/unauthorized-domain': 'Google / Apple sign in doesn’t work on this test link. Please use email and password here, or use the app.',
+  'auth/unauthorized-domain': 'Google / Apple sign in isn’t available on this address. Please use email and password, or the app.',
   'auth/operation-not-allowed': 'This sign-in method isn’t switched on yet. Please use email and password.',
   'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups and try again.',
   'auth/user-disabled': 'This account has been paused. Contact support if this is a mistake.',

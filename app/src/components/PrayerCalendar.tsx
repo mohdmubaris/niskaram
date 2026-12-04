@@ -134,7 +134,6 @@ export function PrayerCalendar({ user }: { user: Profile }) {
       <div className="pcal-legend">
         <span><i className="jamaah" />Jamaah</span><span><i className="prayed" />On time</span><span><i className="late" />Late</span><span><i className="missed" />Missed</span><span><i className="none" />Not marked</span>
       </div>
-      <p className="faint center" style={{ fontSize: 12, marginTop: 6 }}>Swipe to change month · tap a day for details</p>
 
       <Sheet open={!!open} onClose={() => setOpen(null)}>
         {open && <DayDetail user={user} k={open} log={data?.[open]} onChanged={() => load(y, m, true)} />}
@@ -184,7 +183,6 @@ function DayDetail({ user, k, log, onChanged }: { user: Profile; k: string; log?
         {(log?.shukr?.length || 0) > 0 && <span className="chip">💚 {log!.shukr!.length} gratitude note{log!.shukr!.length > 1 ? 's' : ''}</span>}
       </div>
       {log?.shukr?.map((s, i) => <p key={i} className="faint" style={{ fontSize: 13 }}>“{s}”</p>)}
-      <p className="faint" style={{ fontSize: 12 }}>{editable ? 'Forgot to mark one? You can fill in today and the two days before.' : 'Older days are kept as they were marked.'}</p>
     </div>
   )
 }
