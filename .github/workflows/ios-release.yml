@@ -119,7 +119,14 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            archive
+            archive 2>&1 | tee "$RUNNER_TEMP/archive.log"
+          rc=${PIPESTATUS[0]}
+          if [ $rc -ne 0 ]; then
+            # Show the reason on the run's summary page (readable without signing in to the logs)
+            grep -hE "error:|requires a provisioning|No profiles|No Account" "$RUNNER_TEMP/archive.log" | sort -u | head -15 \
+              | while IFS= read -r l; do echo "::error title=Archive::${l:0:400}"; done
+            exit $rc
+          fi
 
       - name: Export (and upload to App Store Connect)
         working-directory: app/ios/App
@@ -140,7 +147,16 @@ jobs:
             -exportPath "$RUNNER_TEMP/out" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/export.log"
+          rc=${PIPESTATUS[0]}
+          if [ $rc -ne 0 ]; then
+            # Same for export: the distribution logs hold the real reason
+            LOGS=$(grep -oE "/[^ ]*\.xcdistributionlogs" "$RUNNER_TEMP/export.log" | head -1)
+            cat "$RUNNER_TEMP/export.log" ${LOGS:+"$LOGS"/*.log} 2>/dev/null \
+              | grep -iE "error|failed|no signing|no profile|not allowed|requires" | sort -u | head -15 \
+              | while IFS= read -r l; do echo "::error title=Export::${l:0:400}"; done
+            exit $rc
+          fi
           ls -la "$RUNNER_TEMP/out" || true
 
       - uses: actions/upload-artifact@v4
