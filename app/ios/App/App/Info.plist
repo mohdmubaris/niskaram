@@ -4,6 +4,8 @@
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>SalahMate uses your location to calculate prayer times and the Qibla direction.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>SalahMate uses your location only while you use the app, to calculate prayer times and the Qibla direction. It never tracks you in the background.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>SalahMate uses the compass to point you to the Qibla.</string>
 	<key>NSMicrophoneUsageDescription</key>
