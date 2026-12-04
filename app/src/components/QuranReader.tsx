@@ -9,12 +9,14 @@ import { haptic } from '../lib/haptics'
  * text here and never inserted as HTML.
  */
 
-type Chapter = { id: number; name_simple: string; name_arabic: string; verses_count: number; revelation_place: string; bismillah_pre: boolean; translated_name: { name: string } }
+type Chapter = { id: number; name_simple: string; name_arabic: string; verses_count: number; revelation_place: string; bismillah_pre: boolean; pages: [number, number]; translated_name: { name: string } }
 type Verse = { verse_key: string; text_uthmani_tajweed: string }
 type Piece = { text: string; rule?: string; end?: boolean }
 
 const API = 'https://api.quran.com/api/v4'
 const LAST = 'nk.quran.last'
+const LAST_PAGE = 'nk.quran.page'
+const PAGES = 604
 const SIZE = 'nk.quran.size'
 
 /** Colours follow the common printed tajweed mushaf. */
@@ -56,35 +58,45 @@ async function cached<T>(key: string, url: string, pick: (j: unknown) => T): Pro
   const r = await fetch(url)
   if (!r.ok) throw new Error(String(r.status))
   const v = pick(await r.json())
-  try { localStorage.setItem(key, JSON.stringify(v)) } catch { /* storage full: still show it */ }
+  const save = () => localStorage.setItem(key, JSON.stringify(v))
+  try { save() } catch {
+    // storage full: drop older Qur'an pages / surahs we cached, then try once more
+    Object.keys(localStorage).filter((k) => /^nk\.quran\.[sp]\d+$/.test(k) && k !== key).slice(0, 60).forEach((k) => localStorage.removeItem(k))
+    try { save() } catch { /* still show it */ }
+  }
   return v
 }
 
 const loadChapters = () => cached<Chapter[]>('nk.quran.chapters', `${API}/chapters`, (j) => (j as { chapters: Chapter[] }).chapters)
-const loadSurah = (n: number) => cached<Verse[]>(`nk.quran.s${n}`, `${API}/quran/verses/uthmani_tajweed?chapter_number=${n}`, (j) => (j as { verses: Verse[] }).verses)
+/** One page of the standard 604-page Madani mushaf. */
+const loadPage = (n: number) => cached<Verse[]>(`nk.quran.p${n}`, `${API}/quran/verses/uthmani_tajweed?page_number=${n}`, (j) => (j as { verses: Verse[] }).verses)
 
 export function QuranReader() {
   const [chapters, setChapters] = useState<Chapter[] | null>(null)
   const [err, setErr] = useState(false)
   const [q, setQ] = useState('')
-  const [open, setOpen] = useState<number | null>(null)
-  const last = Number(localStorage.getItem(LAST) || 0)
+  const [page, setPage] = useState<number | null>(null)
+  const [focus, setFocus] = useState(0)
 
   useEffect(() => { loadChapters().then(setChapters, () => setErr(true)) }, [])
+  // Older versions remembered a surah instead of a page.
+  const lastPage = Number(localStorage.getItem(LAST_PAGE) || 0)
+    || (chapters?.find((c) => c.id === Number(localStorage.getItem(LAST) || 0))?.pages?.[0] ?? 0)
 
-  if (open) return <Surah n={open} chapter={chapters?.find((c) => c.id === open)} onBack={() => setOpen(null)} onGo={setOpen} />
+  if (page && chapters) return <Mushaf start={page} focus={focus} chapters={chapters} onBack={() => { setPage(null); setFocus(0) }} />
 
   const list = (chapters || []).filter((c) => !q || `${c.id} ${c.name_simple} ${c.translated_name.name} ${c.name_arabic}`.toLowerCase().includes(q.toLowerCase()))
+  const lastSurah = chapters && lastPage ? [...chapters].reverse().find((c) => c.pages[0] <= lastPage) : null
   return (
     <div className="stack">
       <div className="card qr-intro">
         <div className="row">
           <span style={{ fontSize: 28 }}>📖</span>
-          <div className="grow"><b>The Noble Qur’an</b><p className="faint">With colour-coded tajweed. Tap “Colours” in a surah to learn what each colour means.</p></div>
+          <div className="grow"><b>The Noble Qur’an</b><p className="faint">Page by page like a printed mushaf, with colour-coded tajweed. Swipe to turn the page.</p></div>
         </div>
-        {last > 0 && chapters && (
-          <button className="btn accent" style={{ marginTop: 12, width: '100%' }} onClick={() => setOpen(last)}>
-            Continue · {chapters.find((c) => c.id === last)?.name_simple}
+        {lastPage > 0 && lastSurah && (
+          <button className="btn accent" style={{ marginTop: 12, width: '100%' }} onClick={() => { haptic.tick(); setPage(lastPage) }}>
+            Continue · {lastSurah.name_simple} · page {lastPage}
           </button>
         )}
       </div>
@@ -93,9 +105,9 @@ export function QuranReader() {
       {!chapters && !err && <div className="card soft faint">Loading surahs…</div>}
       <div className="qr-list">
         {list.map((c) => (
-          <button key={c.id} className="qr-item" onClick={() => { haptic.tick(); setOpen(c.id) }}>
+          <button key={c.id} className="qr-item" onClick={() => { haptic.tick(); setFocus(c.id); setPage(c.pages[0]) }}>
             <span className="qr-num">{c.id}</span>
-            <span className="grow"><b>{c.name_simple}</b><small>{c.translated_name.name} · {c.verses_count} ayahs · {c.revelation_place === 'makkah' ? 'Makki' : 'Madani'}</small></span>
+            <span className="grow"><b>{c.name_simple}</b><small>{c.translated_name.name} · {c.verses_count} ayahs · {c.revelation_place === 'makkah' ? 'Makki' : 'Madani'} · p. {c.pages[0]}</small></span>
             <span className="qr-ar" lang="ar">{c.name_arabic}</span>
           </button>
         ))}
@@ -105,38 +117,75 @@ export function QuranReader() {
   )
 }
 
-function Surah({ n, chapter, onBack, onGo }: { n: number; chapter?: Chapter; onBack: () => void; onGo: (n: number) => void }) {
+/**
+ * The mushaf, one page at a time. Swipe right for the next page and left for the previous one
+ * (like turning the pages of a printed Qur'an), or use the buttons. A soft tick on every page turn.
+ */
+function Mushaf({ start, focus, chapters, onBack }: { start: number; focus: number; chapters: Chapter[]; onBack: () => void }) {
+  const [page, setPage] = useState(start)
   const [verses, setVerses] = useState<Verse[] | null>(null)
   const [err, setErr] = useState(false)
   const [size, setSize] = useState(() => Number(localStorage.getItem(SIZE) || 30))
   const [legend, setLegend] = useState(false)
   const [plain, setPlain] = useState(false)
+  const [dx, setDx] = useState(0)
+  const [enter, setEnter] = useState<'' | 'from-left' | 'from-right'>('')
   const top = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ x: number; y: number; horiz: boolean | null } | null>(null)
 
   useEffect(() => {
+    let live = true
     setVerses(null); setErr(false)
-    localStorage.setItem(LAST, String(n))
-    loadSurah(n).then(setVerses, () => setErr(true))
-    top.current?.scrollIntoView({ block: 'start' })
-  }, [n])
+    localStorage.setItem(LAST_PAGE, String(page))
+    loadPage(page).then((v) => { if (live) setVerses(v) }, () => { if (live) setErr(true) })
+    // get the pages either side ready, so turning feels instant
+    if (page < PAGES) loadPage(page + 1).catch(() => {})
+    if (page > 1) loadPage(page - 1).catch(() => {})
+    return () => { live = false }
+  }, [page])
   useEffect(() => { localStorage.setItem(SIZE, String(size)) }, [size])
+  // Opened from the surah list: jump to where that surah begins on its first page.
+  const focused = useRef(false)
+  useEffect(() => {
+    if (!verses || focused.current || !focus || page !== start) return
+    focused.current = true
+    const el = document.querySelector(`[data-surah-start="${focus}"]`)
+    if (el) setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60)
+  }, [verses]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const parsed = useMemo(() => (verses || []).map((v) => ({ key: v.verse_key, pieces: parseTajweed(v.text_uthmani_tajweed) })), [verses])
+  const go = (to: number, from: 'from-left' | 'from-right') => {
+    if (to < 1 || to > PAGES) { haptic.soft(); return }
+    haptic.page()
+    setEnter(from)
+    setPage(to)
+    top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }
+  // Mushaf order (right-to-left): the next page comes in from the left.
+  const next = () => go(page + 1, 'from-left')
+  const prev = () => go(page - 1, 'from-right')
+
+  const parsed = useMemo(() => (verses || []).map((v) => {
+    const [s, a] = v.verse_key.split(':').map(Number)
+    return { key: v.verse_key, surah: s, ayah: a, pieces: parseTajweed(v.text_uthmani_tajweed) }
+  }), [verses])
+  // Name the page after the surah it ends in (so a page where Ya-Sin begins says Ya-Sin)
+  const lastV = parsed[parsed.length - 1]
+  const chapter = chapters.find((c) => c.id === (lastV?.surah ?? chapters.find((x) => x.pages[0] <= page && page <= x.pages[1])?.id))
 
   return (
     <div className="stack" ref={top}>
       <div className="qr-bar">
-        <button className="icon-btn" onClick={onBack} aria-label="All surahs">‹</button>
+        <button className="icon-btn" onClick={() => { haptic.tick(); onBack() }} aria-label="All surahs">‹</button>
         <div className="grow" style={{ minWidth: 0 }}>
-          <b>{chapter ? `${chapter.id}. ${chapter.name_simple}` : `Surah ${n}`}</b>
-          {chapter && <small className="faint" style={{ display: 'block' }}>{chapter.translated_name.name} · {chapter.verses_count} ayahs</small>}
+          <b>{chapter ? `${chapter.id}. ${chapter.name_simple}` : 'Qur’an'}</b>
+          <small className="faint" style={{ display: 'block' }}>Page {page} of {PAGES}</small>
         </div>
-        <button className="icon-btn" onClick={() => setSize((s) => Math.max(20, s - 3))} aria-label="Smaller text">A−</button>
-        <button className="icon-btn" onClick={() => setSize((s) => Math.min(52, s + 3))} aria-label="Bigger text">A+</button>
+        <button className="icon-btn" onClick={() => { haptic.tick(); setSize((s) => Math.max(20, s - 3)) }} aria-label="Smaller text">A−</button>
+        <button className="icon-btn" onClick={() => { haptic.tick(); setSize((s) => Math.min(52, s + 3)) }} aria-label="Bigger text">A+</button>
       </div>
       <div className="row" style={{ gap: 8 }}>
-        <button className={`chip-btn ${legend ? 'on' : ''}`} onClick={() => setLegend((v) => !v)}>🎨 Colours</button>
-        <button className={`chip-btn ${plain ? 'on' : ''}`} onClick={() => setPlain((v) => !v)}>{plain ? 'Tajweed off' : 'Tajweed on'}</button>
+        <button className={`chip-btn ${legend ? 'on' : ''}`} onClick={() => { haptic.tick(); setLegend((v) => !v) }}>🎨 Colours</button>
+        <button className={`chip-btn ${plain ? 'on' : ''}`} onClick={() => { haptic.tick(); setPlain((v) => !v) }}>{plain ? 'Tajweed off' : 'Tajweed on'}</button>
       </div>
       {legend && (
         <div className="card qr-legend">
@@ -146,31 +195,58 @@ function Surah({ n, chapter, onBack, onGo }: { n: number; chapter?: Chapter; onB
         </div>
       )}
 
-      <div className={`card qr-page ${plain ? 'plain' : ''}`} dir="rtl" lang="ar" style={{ fontSize: size }}>
-        {chapter && (
-          <div className="qr-head"><span>{chapter.name_arabic}</span></div>
-        )}
-        {chapter?.bismillah_pre && <p className="qr-bism">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p>}
-        {err && <p dir="ltr" style={{ fontSize: 15 }}>Couldn’t load this surah. Check your internet and try again.</p>}
+      <div
+        key={page}
+        className={`card qr-page ${plain ? 'plain' : ''} ${enter} ${dx ? 'dragging' : ''}`}
+        dir="rtl" lang="ar"
+        style={{ fontSize: size, transform: dx ? `translateX(${dx}px) rotate(${dx / 60}deg)` : undefined, opacity: dx ? 1 - Math.min(0.35, Math.abs(dx) / 600) : undefined }}
+        onPointerDown={(e) => { if (e.pointerType !== 'mouse' || e.button === 0) drag.current = { x: e.clientX, y: e.clientY, horiz: null } }}
+        onPointerMove={(e) => {
+          const d = drag.current
+          if (!d) return
+          const mx = e.clientX - d.x, my = e.clientY - d.y
+          if (d.horiz === null && (Math.abs(mx) > 10 || Math.abs(my) > 10)) d.horiz = Math.abs(mx) > Math.abs(my) * 1.3
+          if (d.horiz) setDx(mx)
+        }}
+        onPointerUp={() => {
+          const d = drag.current
+          drag.current = null
+          if (d?.horiz && dx > 70) next()
+          else if (d?.horiz && dx < -70) prev()
+          setDx(0)
+        }}
+        onPointerCancel={() => { drag.current = null; setDx(0) }}
+      >
+        {err && <p dir="ltr" style={{ fontSize: 15 }}>Couldn’t load this page. Check your internet and try again.</p>}
         {!verses && !err && <div className="qr-skel" />}
-        <p className="qr-text">
-          {parsed.map((v) => (
-            <span key={v.key} className="qr-ayah">
-              {v.pieces.map((p, i) => p.end
-                ? <span key={i} className="qr-end" aria-label={`Ayah ${p.text}`}>{p.text}</span>
-                : p.rule ? <span key={i} className={`tj-${p.rule}`}>{p.text}</span> : <span key={i}>{p.text}</span>)}
-              {' '}
-            </span>
-          ))}
-        </p>
+        <div className="qr-text">
+          {parsed.map((v) => {
+            const c = v.ayah === 1 ? chapters.find((x) => x.id === v.surah) : null
+            return (
+              <span key={v.key} className="qr-ayah">
+                {c && (
+                  <span className="qr-surah-start" data-surah-start={c.id}>
+                    <span className="qr-head"><span>{c.name_arabic}</span></span>
+                    {c.bismillah_pre && <span className="qr-bism">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</span>}
+                  </span>
+                )}
+                {v.pieces.map((p, i) => p.end
+                  ? <span key={i} className="qr-end" aria-label={`Ayah ${v.ayah}`}><span>{p.text}</span></span>
+                  : p.rule ? <span key={i} className={`tj-${p.rule}`}>{p.text}</span> : <span key={i}>{p.text}</span>)}
+                {' '}
+              </span>
+            )
+          })}
+        </div>
+        <div className="qr-folio" dir="ltr"><span>{page}</span></div>
       </div>
 
-      {verses && (
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <button className="btn ghost" disabled={n <= 1} onClick={() => onGo(n - 1)}>‹ Previous</button>
-          <button className="btn ghost" disabled={n >= 114} onClick={() => onGo(n + 1)}>Next surah ›</button>
-        </div>
-      )}
+      <div className="row qr-turn">
+        {/* like a printed mushaf: the next page is on the left */}
+        <button className="btn ghost" disabled={page >= PAGES} onClick={next}>‹ Next page</button>
+        <button className="btn ghost" disabled={page <= 1} onClick={prev}>Previous ›</button>
+      </div>
+      <p className="faint center" style={{ fontSize: 12 }}>Swipe right for the next page, left to go back</p>
     </div>
   )
 }

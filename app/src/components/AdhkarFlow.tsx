@@ -39,7 +39,7 @@ export function AdhkarFlow({ title, subtitle, items, onClose, onFinish }: {
     if (done || !cur) return
     const v = n + 1
     setCounts((c) => c.map((x, k) => (k === i ? v : x)))
-    if (v >= cur.count) { haptic.mark(); setTimeout(next, 350) } else { haptic.tick(); play('tap') }
+    if (v >= cur.count) { haptic.mark(); setTimeout(next, 350) } else { haptic.count(); play('tap') }
   }
 
   return createPortal(
@@ -71,7 +71,7 @@ export function AdhkarFlow({ title, subtitle, items, onClose, onFinish }: {
               <small className="faint">{cur.count > 1 ? 'Tap anywhere on the card to count' : 'Tap when you have said it'}</small>
             </button>
             <div className="row between" style={{ marginTop: 12 }}>
-              <button className="btn ghost small" disabled={i === 0} onClick={() => setI(i - 1)}>‹ Back</button>
+              <button className="btn ghost small" disabled={i === 0} onClick={() => { haptic.tick(); setI(i - 1) }}>‹ Back</button>
               <span className="faint" style={{ fontSize: 12 }}>{i + 1} of {items.length}</span>
               <button className="btn ghost small" onClick={next}>Skip ›</button>
             </div>

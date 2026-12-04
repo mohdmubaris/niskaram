@@ -53,7 +53,7 @@ export function Tasbih() {
       setCelebrating(true)
       setTimeout(() => { setN(0); setRound((r) => r + 1); setCelebrating(false) }, 900)
     } else {
-      haptic.tick()
+      if (next % 33 === 0) haptic.milestone(); else haptic.count()
       play('tap')
       setN(next)
     }

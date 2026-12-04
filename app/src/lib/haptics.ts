@@ -11,6 +11,12 @@ const vib = (p: number | number[]) => { try { navigator.vibrate?.(p) } catch { /
 export const haptic = {
   /** a light tick: tasbih counts, small taps */
   tick() { if (native) Haptics.impact({ style: ImpactStyle.Light }).catch(() => {}); else vib(8) },
+  /** a clear, satisfying tap for every tasbih / dhikr count (firmer than tick so it's felt on iPhone) */
+  count() { if (native) Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {}); else vib(14) },
+  /** a strong thump: every 33 on the tasbih */
+  milestone() { if (native) Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => {}); else vib(35) },
+  /** turning a page of the Qur'an */
+  page() { if (native) Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {}); else vib(10) },
   /** a firmer tap: marking a prayer */
   mark() { if (native) Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {}); else vib(18) },
   /** success: round complete, badge, all five done, facing the Qibla */
