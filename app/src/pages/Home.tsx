@@ -234,6 +234,11 @@ export function Home() {
 
       {/* On computers and tablets this column sits beside the prayers; on phones it simply follows them. */}
       <div className="dsk-side stack">
+      <Link to="/duas?tab=quran" className="card quran-entry row" style={{ textDecoration: 'none', color: 'inherit' }}>
+        <span className="quran-entry-ic" aria-hidden>📖</span>
+        <div className="grow"><b>The Holy Qur’an</b><p className="faint">All 114 surahs, with tajweed colours</p></div>
+        <span className="flip">›</span>
+      </Link>
       <div className="card ayah-card">
         <div className="row between"><h3>{t('ayahOfDay')}</h3><span className="chip green">{ayah.ref}</span></div>
         <p className="arabic" style={{ fontSize: 26, marginTop: 10, textAlign: 'center' }}>{ayah.arabic}</p>
@@ -253,7 +258,6 @@ export function Home() {
         {(log.shukr || []).slice(-3).map((s, i) => <p key={i} className="shukr-item">🤲 {s}</p>)}
       </div>
 
-      <Link to="/duas?tab=quran" className="card soft tight row" style={{ textDecoration: 'none', color: 'inherit' }}><span style={{ fontSize: 22 }}>📖</span><b className="grow">Read Qur’an · with tajweed colours</b><span className="flip">›</span></Link>
       {user.familyId && <Link to="/family" className="card soft tight row" style={{ textDecoration: 'none', color: 'inherit' }}><span style={{ fontSize: 22 }}>👨‍👩‍👧</span><b className="grow">{t('familyNow')}</b><span className="flip">›</span></Link>}
       </div>
       </div>

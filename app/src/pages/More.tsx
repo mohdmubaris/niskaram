@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Icon, Sheet, toast } from '../components/ui'
 import { ACCENTS, useApp } from '../lib/app'
 import { APP_NAME } from '../lib/brand'
@@ -47,6 +48,12 @@ export function More() {
       <div className="page-head"><h1>{t('more')}</h1></div>
 
       <div className="more-cols stack">
+
+      <Link to="/duas?tab=quran" className="card quran-entry row" style={{ textDecoration: 'none', color: 'inherit' }}>
+        <span className="quran-entry-ic" aria-hidden>📖</span>
+        <div className="grow"><b>The Holy Qur’an</b><p className="faint">Read all 114 surahs, with tajweed colours</p></div>
+        <span className="flip">›</span>
+      </Link>
 
       <div className="card">
         <div className="row">
