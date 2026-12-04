@@ -383,7 +383,12 @@ export const store = {
 
   /** The family's creator sets who is who. Each member's own app then applies it to their profile. */
   async setMemberRelation(fid: string, uid: string, relation: Relation) {
-    if (cloudEnabled && fdb) { await updateDoc(doc(fdb, 'families', fid), { [`roles.${uid}`]: relation }); return }
+    if (cloudEnabled && fdb) {
+      await updateDoc(doc(fdb, 'families', fid), { [`roles.${uid}`]: relation })
+      // apply it to their profile too, so the permissions change now (their phone also catches up)
+      await this.applyMemberRole(uid, relation).catch(() => {})
+      return
+    }
     const fams = L.get<Record<string, Family>>('families', {})
     if (!fams[fid]) return
     fams[fid].roles = { ...(fams[fid].roles || {}), [uid]: relation }
@@ -392,6 +397,19 @@ export const store = {
     const users = L.get<Record<string, Profile>>('users', {})
     if (users[uid]) { users[uid] = { ...users[uid], relation, role: roleForRelation(relation) || users[uid].role }; L.set('users', users) }
     emit()
+  },
+
+  /** A parent sets another member's relation and permission role on their profile. */
+  async applyMemberRole(uid: string, relation: Relation) {
+    const role = roleForRelation(relation)
+    if (!role) return
+    if (cloudEnabled && fdb) {
+      if (uid === auth?.currentUser?.uid) return
+      await updateDoc(doc(fdb, 'users', uid), { role, relation, ...(role === 'child' ? { share: true } : {}) })
+      return
+    }
+    const users = L.get<Record<string, Profile>>('users', {})
+    if (users[uid]) { users[uid] = { ...users[uid], relation, role }; L.set('users', users); emit() }
   },
 
   async leaveFamily(me: Profile) {

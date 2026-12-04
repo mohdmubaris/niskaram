@@ -45,6 +45,8 @@ export const ScreenTime = registerPlugin<{
   authorize(o: { child: boolean }): Promise<ScreenTimeStatus>
   pickApps(): Promise<ScreenTimeStatus & { saved: boolean }>
   setRules(r: LockRules): Promise<void>
+  /** native sheet listing the chosen apps with their icons; change = the person tapped Change */
+  showApps(): Promise<{ change: boolean }>
 }>('ScreenTime')
 
 /** iPhone only: hands widget data to the home-screen / lock-screen widgets (App Group). */

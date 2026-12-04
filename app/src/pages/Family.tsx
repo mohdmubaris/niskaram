@@ -56,6 +56,8 @@ function MemberCard({ m, me, fam, ctl, onNudge, onControls, onRole }: { m: Profi
   // Parents (and the family's creator) manage children's phones.
   const canControl = !isMe && m.role === 'child' && (me.role === 'parent' || me.uid === fam.ownerUid)
   const isOwner = me.uid === fam.ownerUid
+  // The creator can set anyone (themself too); any parent can set the other members.
+  const canSetRole = isOwner || (me.role === 'parent' && !isMe)
   const relation = fam.roles?.[m.uid] || m.relation
   const current = place ? nextPrayer(place, prefs, now).current : null
   const curTime = place && current ? getTimes(place, prefs, now).times[current] : null
@@ -64,17 +66,18 @@ function MemberCard({ m, me, fam, ctl, onNudge, onControls, onRole }: { m: Profi
   const locked = !!ctl && (ctl.manualUntil || 0) > now.getTime()
 
   return (
-    <div className={`card tight member ${!hidden && curDue && !curState ? 'due' : ''}`}>
+    <div className={`card tight member ${isMe ? 'mine' : ''} ${!hidden && curDue && !curState ? 'due' : ''}`}>
       <div className="row">
         <div className="avatar"><Av p={m} /></div>
         <div className="grow">
           <div className="row" style={{ gap: 8 }}>
-            <b>{isMe ? `${m.name} (you)` : m.name}</b>
+            <b>{m.name}</b>
+            {isMe && <span className="me-badge">You</span>}
             {m.uid === fam.ownerUid && <span className="chip" style={{ padding: '2px 8px' }}>★</span>}
             {locked && <span className="chip" style={{ padding: '2px 8px' }}>🔒</span>}
           </div>
           <div className="faint">
-            {isOwner
+            {canSetRole
               ? <button className="rel-chip editable" onClick={onRole} aria-label={`Change ${m.name}'s role`}>{relationLabel(relation, m.role)} ✎</button>
               : <span className="rel-chip">{relationLabel(relation, m.role)}</span>}
             {' '}· 🔥 {m.streak || 0}{hidden ? '' : ` · ${countDone(log)}/5`}
@@ -122,7 +125,7 @@ function MemberCard({ m, me, fam, ctl, onNudge, onControls, onRole }: { m: Profi
           <Icon.lock /> {t('controls')}{ctl?.setupDone ? '' : ' · setup needed'}
         </button>
       )}
-      {isOwner && fam.roles?.[m.uid] && roleForRelation(fam.roles[m.uid]) !== m.role && (
+      {canSetRole && fam.roles?.[m.uid] && roleForRelation(fam.roles[m.uid]) !== m.role && (
         <p className="faint" style={{ marginTop: 8, fontSize: 12 }}>⏳ Updates to {relationById(fam.roles[m.uid])?.label} when {m.name.split(' ')[0]} opens the app</p>
       )}
     </div>
@@ -201,6 +204,17 @@ export function FamilyPage() {
     return () => subs.forEach((u) => u())
   }, [user?.familyId])
 
+  // A parent's phone applies the roles chosen in the family to each member's profile, so the
+  // permissions (who manages whom) follow straight away, even before that member opens the app.
+  useEffect(() => {
+    if (!user || !fam || !(user.role === 'parent' || user.uid === fam.ownerUid)) return
+    for (const m of members) {
+      const rel = fam.roles?.[m.uid] as Relation | undefined
+      const role = roleForRelation(rel)
+      if (m.uid !== user.uid && rel && role && (m.role !== role || m.relation !== rel)) store.applyMemberRole(m.uid, rel).catch(() => {})
+    }
+  }, [fam, members, user?.uid, user?.role]) // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!user) return null
   if (fam === undefined) return <Loader />
 
@@ -260,6 +274,10 @@ export function FamilyPage() {
   const leaveReq = requests.find((r) => r.id === 'leave_' + user.uid)
   const mine = nudges.filter((n) => n.to === user.uid || n.from === user.uid).slice(0, 6)
   const nameOf = (uid: string) => members.find((m) => m.uid === uid)?.name || ''
+  const canManage = user.role === 'parent' || user.uid === fam.ownerUid
+  // The role a parent chose in the family wins (the member's own phone catches up when it opens).
+  const roleOf = (m: Profile): Role => roleForRelation(fam.roles?.[m.uid]) || m.role || 'adult'
+  const meMember = members.find((m) => m.uid === user.uid) || user
 
   return (
     <div className="page stack">
@@ -282,7 +300,7 @@ export function FamilyPage() {
           <h3>🙋 {t('requests')}</h3>
           {pending.map((r) => (
             <div key={r.id} className="list-item" style={{ flexWrap: 'wrap' }}>
-              <div className="grow"><b>{r.childName}</b> {r.type === 'leave' ? 'asks to leave the family' : r.type === 'status' ? (SITUATIONS.find((s) => s.key === r.situation)?.parent || 'sent an update') : r.type === 'emergency' ? 'used the emergency unlock (5 min)' : `wants ${r.minutes} min`}
+              <div className="grow"><b>{r.childName}</b> {r.type === 'leave' ? 'asks to leave the family' : r.type === 'status' ? (r.situation === 'apps' ? `changed the apps locked at salah${r.note ? ` (${r.note})` : ''}` : SITUATIONS.find((s) => s.key === r.situation)?.parent || 'sent an update') : r.type === 'emergency' ? 'used the emergency unlock (5 min)' : `wants ${r.minutes} min`}
                 <p className="faint">{r.type === 'status' || r.type === 'emergency' ? '' : `${r.note || 'No message'} · `}{ago(r.at)}</p></div>
               {r.type === 'status' || r.type === 'emergency'
                 ? <button className="btn small" onClick={() => store.decideRequest(fam.id, r, true, user.uid).then(() => toast('Seen 👍'))}>👍 OK</button>
@@ -296,8 +314,14 @@ export function FamilyPage() {
       )}
 
       <div className="row between"><h2>{t('familyNow')}</h2><span className="chip green"><span className="live-dot" /> {t('live')}</span></div>
+      {meMember && (
+        <div className="stack" style={{ gap: 10 }}>
+          <p className="member-group">⭐ My card</p>
+          <MemberCard m={meMember} me={user} fam={fam} ctl={controls[user.uid]} onNudge={() => {}} onControls={() => {}} onRole={() => setRoleFor(meMember)} />
+        </div>
+      )}
       {(['parent', 'child', 'adult'] as Role[]).map((r) => {
-        const group = members.filter((m) => (m.role || 'adult') === r).sort((a, b) => roleOrder(a.role) - roleOrder(b.role) || a.name.localeCompare(b.name))
+        const group = members.filter((m) => m.uid !== user.uid && roleOf(m) === r).sort((a, b) => roleOrder(a.role) - roleOrder(b.role) || a.name.localeCompare(b.name))
         if (!group.length) return null
         return (
           <div key={r} className="stack" style={{ gap: 10 }}>
@@ -310,7 +334,7 @@ export function FamilyPage() {
           </div>
         )
       })}
-      {user.uid === fam.ownerUid && <p className="faint center" style={{ fontSize: 12 }}>Tap a role (✎) to set who is the father, mother, son, daughter…</p>}
+      {canManage && <p className="faint center" style={{ fontSize: 12 }}>Tap a role (✎) to set who is a parent, an elder or a child: father, mother, grandparent, son, daughter…</p>}
 
       <FamilyGarden members={members} />
 
@@ -401,7 +425,7 @@ export function FamilyPage() {
               await store.setMemberRelation(fam.id, roleFor.uid, r)
               toast(`${roleFor.name.split(' ')[0]} is now ${relationById(r)?.label}`); setRoleFor(null)
             }} />
-            <p className="faint" style={{ fontSize: 12 }}>Parents (father, mother, grandparents, guardian) manage the children’s phones and approve their requests. Children always share their salah and need a parent’s OK to leave.</p>
+            <p className="faint" style={{ fontSize: 12 }}>Parents and elders (father, mother, grandparents, guardian) manage the children’s phones and approve their requests. Children always share their salah and need a parent’s OK to leave. Brothers, sisters, uncles and others are family members without controls.</p>
           </div>
         )}
       </Sheet>
@@ -415,6 +439,12 @@ export function FamilyPage() {
       </Sheet>
     </div>
   )
+}
+
+/** "3 apps · 1 category" */
+function summary(c: { apps?: number; categories?: number; sites?: number }) {
+  const part = (n: number | undefined, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : '')
+  return [part(c.apps, 'app', 'apps'), part(c.categories, 'category', 'categories'), part(c.sites, 'website', 'websites')].filter(Boolean).join(' · ') || 'Nothing'
 }
 
 /* ------------------------------------------------------------------ */
@@ -440,24 +470,31 @@ function IosChildSetup({ fid, me, ctl }: { fid: string; me: Profile; ctl?: Contr
       const s = await ScreenTime.pickApps()
       setSt(s)
       if (s.saved) {
-        await store.setControls(fid, me.uid, { setupDone: true, device: 'ios', apps: [], iosPicked: s.apps + s.categories + s.sites })
+        const before = ctl?.iosPicked || 0
+        const after = s.apps + s.categories + s.sites
+        await store.setControls(fid, me.uid, { setupDone: true, device: 'ios', apps: [], iosPicked: after, iosApps: s.apps, iosCategories: s.categories, iosSites: s.sites })
+        // parents always know when the locked apps change
+        if (ctl?.setupDone && before !== after) store.requestUnlock(fid, { childUid: me.uid, childName: me.name, minutes: 0, note: `${before} → ${after}`, type: 'status', situation: 'apps' }).catch(() => {})
         toast('Saved. These apps lock during salah until it’s marked 🕌')
       }
     } catch { toast('Couldn’t open the app picker. Allow Screen Time first.') } finally { setBusy(false) }
+  }
+  const see = async () => {
+    try { const r = await ScreenTime.showApps(); if (r.change) pick() } catch { pick() }
   }
   if (ctl?.setupDone && approved && picked > 0) {
     return (
       <div className="card tight row">
         <span style={{ fontSize: 22 }}>🛡️</span>
-        <div className="grow"><b>Screen Time is on</b><p className="faint" style={{ fontSize: 13 }}>{picked} app{picked === 1 ? '' : 's'} / categories lock during salah</p></div>
-        <button className="btn ghost small" disabled={busy} onClick={pick}>Change</button>
+        <div className="grow"><b>Screen Time is on</b><p className="faint" style={{ fontSize: 13 }}>{summary(st!)} lock during salah</p></div>
+        <button className="btn ghost small" disabled={busy} onClick={see}>See apps</button>
       </div>
     )
   }
   return (
     <div className="card attention stack">
       <h3>🛡️ Set up this iPhone (one time)</h3>
-      <p className="faint">Do this together with your parent. iPhone uses Apple’s Screen Time to lock chosen apps during salah, like Opal.</p>
+      <p className="faint">Do this together with your parent. SalahMate uses Apple’s Screen Time to lock the chosen apps during salah until it’s marked.</p>
       <button className={`option ${approved ? 'sel' : ''}`} disabled={busy || approved} onClick={allow}>{approved ? '✅' : '1️⃣'} Allow Screen Time access</button>
       <button className={`option ${picked > 0 ? 'sel' : ''}`} disabled={busy || !approved} onClick={pick}>{picked > 0 ? '✅' : '2️⃣'} Choose apps to lock at salah{picked > 0 ? ` (${picked})` : ''}</button>
       {st && !st.available && <p className="faint" style={{ fontSize: 12.5 }}>Needs iOS 16 or newer and the App Store / TestFlight version of SalahMate.</p>}
@@ -554,7 +591,10 @@ function ControlsPanel({ child, fam, me, ctl }: { child: Profile; fam: Fam; me: 
       <div className="card tight">
         <h3>📱 Apps to lock</h3>
         {ctl?.device === 'ios' ? (
-          <p className="faint" style={{ marginTop: 6 }}>On iPhone, Apple keeps the app list private, so the apps are chosen on {child.name.split(' ')[0]}’s iPhone (Family → Screen Time → Change). {ctl.iosPicked ? `${ctl.iosPicked} apps / categories chosen.` : 'None chosen yet.'}</p>
+          <div style={{ marginTop: 6 }}>
+            <p><b>{ctl.iosPicked ? (ctl.iosApps !== undefined ? summary({ apps: ctl.iosApps, categories: ctl.iosCategories, sites: ctl.iosSites }) : `${ctl.iosPicked} apps / categories`) : 'No apps chosen yet'}</b></p>
+            <p className="faint" style={{ marginTop: 4, fontSize: 13 }}>Apple shows app names and icons only on the phone they belong to, so you choose them on {child.name.split(' ')[0]}’s iPhone: Family → Screen Time → <b>See apps</b> → <b>Change</b>. You’re told here whenever the list changes.</p>
+          </div>
         ) : (ctl?.apps || []).length === 0 ? <p className="faint" style={{ marginTop: 6 }}>The app list appears here after the phone is set up.</p> : (
           <>
             <input className="input" style={{ marginTop: 8 }} placeholder="🔍 Search apps" value={q} onChange={(e) => setQ(e.target.value)} />

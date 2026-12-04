@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import Capacitor
 import FamilyControls
+import ManagedSettings
 
 /// JS: ScreenTime.status / authorize / pickApps / setRules (see native.ts).
 @objc(ScreenTimePlugin)
@@ -13,6 +14,7 @@ public class ScreenTimePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "authorize", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pickApps", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setRules", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "showApps", returnType: CAPPluginReturnPromise),
     ]
 
     private func statusObject(error: String? = nil) -> [String: Any] {
@@ -70,6 +72,22 @@ public class ScreenTimePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// Shows the chosen apps with their real names and icons. Apple only lets the app draw them
+    /// itself (Label(token)); it never hands the names to us, so this is a native sheet.
+    @objc func showApps(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let vc = self.bridge?.viewController else { call.reject("No screen"); return }
+            var host: UIViewController?
+            let sheet = LockedAppsSheet(selection: SalahScreenTime.loadSelection() ?? FamilyActivitySelection()) { change in
+                host?.dismiss(animated: true)
+                call.resolve(["change": change])
+            }
+            let h = UIHostingController(rootView: sheet)
+            host = h
+            vc.present(h, animated: true)
+        }
+    }
+
     /// The parent's rules (prayer windows, screen breaks, extra minutes) from Firestore.
     @objc func setRules(_ call: CAPPluginCall) {
         let windows: [SalahScreenTime.Window] = (call.getArray("windows") as? [[String: Any]] ?? []).compactMap { w in
@@ -111,6 +129,49 @@ struct AppPickerSheet: View {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { onDone(nil) } }
                     ToolbarItem(placement: .confirmationAction) { Button("Save") { onDone(selection) } }
                 }
+        }
+    }
+}
+
+/// The apps / categories / websites that lock at salah, drawn by Apple with their icons and names.
+struct LockedAppsSheet: View {
+    let selection: FamilyActivitySelection
+    let onDone: (Bool) -> Void
+
+    var body: some View {
+        NavigationView {
+            List {
+                if selection.applicationTokens.isEmpty && selection.categoryTokens.isEmpty && selection.webDomainTokens.isEmpty {
+                    Text("No apps chosen yet.").foregroundColor(.secondary)
+                }
+                if !selection.applicationTokens.isEmpty {
+                    Section(header: Text("Apps (\(selection.applicationTokens.count))")) {
+                        ForEach(Array(selection.applicationTokens), id: \.self) { token in
+                            Label(token).labelStyle(.titleAndIcon)
+                        }
+                    }
+                }
+                if !selection.categoryTokens.isEmpty {
+                    Section(header: Text("Categories (\(selection.categoryTokens.count))")) {
+                        ForEach(Array(selection.categoryTokens), id: \.self) { token in
+                            Label(token).labelStyle(.titleAndIcon)
+                        }
+                    }
+                }
+                if !selection.webDomainTokens.isEmpty {
+                    Section(header: Text("Websites (\(selection.webDomainTokens.count))")) {
+                        ForEach(Array(selection.webDomainTokens), id: \.self) { token in
+                            Label(token).labelStyle(.titleAndIcon)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Locked at salah")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Change") { onDone(true) } }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { onDone(false) } }
+            }
         }
     }
 }

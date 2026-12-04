@@ -105,6 +105,10 @@ export interface Controls {
   setupDone?: boolean
   /** iPhone: how many apps / categories were chosen with Apple's picker (the list itself stays on the phone) */
   iosPicked?: number
+  /** iPhone: how many apps / categories / websites are chosen (names stay on the child's phone) */
+  iosApps?: number
+  iosCategories?: number
+  iosSites?: number
   device?: 'android' | 'ios' | 'web'
   apps?: AppInfo[]
   /** set by a parent: this member is a child (their phone then switches its own role to child) */

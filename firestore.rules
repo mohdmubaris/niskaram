@@ -29,6 +29,11 @@ service cloud.firestore {
         (after.get('familyId', null) == before.familyId ||
           !(uid in get(/databases/$(database)/documents/families/$(before.familyId)).data.members)));
     }
+    // A parent in the family, or the family's creator.
+    function managesFamily() {
+      let fid = me().get('familyId', null);
+      return fid != null && (me().get('role', '') == 'parent' || family(fid).ownerUid == request.auth.uid);
+    }
     function leaveApproved(fid) {
       let path = /databases/$(database)/documents/families/$(fid)/requests/$('leave_' + request.auth.uid);
       return exists(path) && get(path).data.status == 'approved';
@@ -46,10 +51,14 @@ service cloud.firestore {
         && request.resource.data.get('disabled', false) == resource.data.get('disabled', false)
         && familyIdAllowed(uid)
         && childStaysInFamily(uid))
-        // A parent/adult in the same family may change only a member's role (e.g. set them as a child).
-        || (signedIn() && request.auth.uid != uid && sameFamily(uid) && me().role != 'child'
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
-            && request.resource.data.role in ['adult', 'parent', 'child']);
+        // A parent (or the family's creator) may set another member's family role: their relation
+        // (Father, Son…), the matching permission role, and turn sharing on when they become a child.
+        || (signedIn() && request.auth.uid != uid && sameFamily(uid) && managesFamily()
+            // only the creator changes the creator's own role
+            && (uid != family(me().familyId).ownerUid || family(me().familyId).ownerUid == request.auth.uid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'relation', 'share'])
+            && request.resource.data.role in ['adult', 'parent', 'child']
+            && (request.resource.data.get('share', true) == resource.data.get('share', true) || request.resource.data.share == true));
       // Admins, or the person themself (Delete my account).
       allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
 
@@ -101,6 +110,10 @@ service cloud.firestore {
       // Joining needs the invite code: the joiner first saves it as joinCode on their profile.
       allow update: if signedIn() && (
         resource.data.ownerUid == request.auth.uid || isAdmin() ||
+        // a parent in the family may set the other members' roles (not their own)
+        (request.auth.uid in resource.data.members && me().get('role', '') == 'parent'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roles'])
+          && !request.resource.data.roles.diff(resource.data.get('roles', {})).affectedKeys().hasAny([request.auth.uid, resource.data.ownerUid])) ||
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']) &&
           request.resource.data.members.toSet().difference(resource.data.members.toSet()).hasOnly([request.auth.uid]) &&
           resource.data.members.toSet().difference(request.resource.data.members.toSet()).hasOnly([request.auth.uid]) &&
