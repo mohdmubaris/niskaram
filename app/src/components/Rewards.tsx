@@ -36,7 +36,10 @@ export function RewardsHost() {
   // The owner's edits (names, targets, on/off, point values) apply for everyone, live.
   useEffect(() => store.watchRewardsConfig(setRewardsConfig), [])
   // The family can switch points off altogether.
-  const { user } = useApp()
+  const { user, prefs } = useApp()
+  const showRewards = prefs.rewardsOn !== false
+  const showRef = useRef(showRewards)
+  showRef.current = showRewards
   useEffect(() => {
     if (!user?.familyId) { setPointsEnabled(true); return }
     return store.watchControls(user.familyId, (c) => setPointsEnabled(c[FAMILY_SETTINGS]?.pointsOn !== false))
@@ -45,6 +48,7 @@ export function RewardsHost() {
   useEffect(() => {
     const on = (e: Event) => {
       const { delta, badges } = (e as CustomEvent<{ delta: number; badges: string[] }>).detail
+      if (!showRef.current) return // points & badges switched off: keep counting quietly
       play(badges.length ? 'badge' : 'points')
       if (delta > 0) {
         const id = Date.now()
@@ -151,7 +155,26 @@ export function BadgeCarousel({ user }: { user: Profile }) {
 /* ------------------------------------------------------------------ */
 export function LevelCard({ user }: { user: Profile }) {
   useRewardsConfig()
+  const { prefs, setPrefs } = useApp()
   const [open, setOpen] = useState(false)
+  const on = prefs.rewardsOn !== false
+  const toggle = (
+    <label className="lv-toggle" title={on ? 'Hide points & badges' : 'Show points & badges'}>
+      <input type="checkbox" className="switch" checked={on} aria-label="Points & badges"
+        onChange={(e) => { haptic.tick(); setPrefs({ rewardsOn: e.target.checked }) }} />
+    </label>
+  )
+  if (!on) {
+    return (
+      <div className="card level-card lv-off">
+        <div className="row" style={{ gap: 12 }}>
+          <div className="lv-icon sm">🌱</div>
+          <div className="grow"><b>Points &amp; badges are off</b><p className="faint" style={{ fontSize: 12 }}>Your salah is still counted. Turn on any time to see your level.</p></div>
+          {toggle}
+        </div>
+      </div>
+    )
+  }
   // Always shown: your own points and badges. The family setting only decides sharing.
   const shared = !!user.familyId && pointsOn()
   const lv = levelFor(user.points || 0)
@@ -166,7 +189,10 @@ export function LevelCard({ user }: { user: Profile }) {
         <div className="grow">
           <div className="row between" style={{ gap: 6 }}>
             <p className="faint" style={{ fontWeight: 700, fontSize: 12 }}>LEVEL {lv.index + 1}</p>
-            {user.familyId && <span className="chip" style={{ fontSize: 11 }}>{shared ? '👨‍👩‍👧 Shared with family' : '🔒 Only you'}</span>}
+            <div className="row" style={{ gap: 8 }}>
+              {user.familyId && <span className="chip" style={{ fontSize: 11 }}>{shared ? '👨‍👩‍👧 Shared with family' : '🔒 Only you'}</span>}
+              {toggle}
+            </div>
           </div>
           <h2 style={{ marginTop: 0 }}>{lv.name}</h2>
           <div className="lv-bar"><i style={{ width: `${Math.round(lv.progress * 100)}%` }} /></div>

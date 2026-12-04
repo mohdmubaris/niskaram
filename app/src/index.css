@@ -1809,3 +1809,9 @@ body::after {
 :root[data-theme='dark'] .tj-madd6 { color: #5f6bff; }
 :root[data-theme='dark'] .tj-silent { color: #8a9590; }
 .qr-page.plain [class^='tj-'] { color: inherit; }
+
+/* Points & badges on/off switch on the level card */
+.lv-toggle { display: inline-flex; align-items: center; cursor: pointer; }
+.lv-toggle .switch { transform: scale(0.85); transform-origin: right center; }
+.lv-icon.sm { width: 44px; height: 44px; font-size: 24px; border-radius: 14px; }
+.lv-off { animation: rise 0.35s both; }
