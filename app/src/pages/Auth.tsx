@@ -57,6 +57,19 @@ const errText = (e: unknown) => {
   return ERR[code] || `Something went wrong. Please try again.${code?.startsWith('auth/') ? ` (${code.slice(5)})` : ''}`
 }
 
+/** Google / Apple: friendlier messages, and silence when the person simply cancelled. */
+function socialErr(p: 'google' | 'apple', e: unknown) {
+  const code = (e as { code?: string }).code || ''
+  const msg = String((e as Error)?.message || '')
+  const name = p === 'apple' ? 'Apple' : 'Google'
+  if (/error 1001|canceled|cancelled|popup-closed-by-user|cancelled-popup-request|12501/i.test(code + ' ' + msg)) return ''
+  if (/error 1000/.test(msg)) return 'Apple sign in couldn’t start on this phone. Check you’re signed in to iCloud (Settings → your name), then try again.'
+  if (code === 'auth/invalid-credential') return `${name} sign in didn’t work. Please try again.`
+  if (ERR[code]) return ERR[code]
+  const short = code.startsWith('auth/') ? code.slice(5) : msg.slice(0, 80)
+  return `${name} sign in didn’t work. Please try again${short ? ` (${short})` : ''}.`
+}
+
 export function AuthPage({ initial = 'signup' }: { initial?: 'signin' | 'signup' } = {}) {
   const t = useT()
   const { lang, setLang } = useLang()
@@ -84,7 +97,7 @@ export function AuthPage({ initial = 'signup' }: { initial?: 'signin' | 'signup'
 
   const social = async (p: 'google' | 'apple') => {
     setErr(''); setBusy(true)
-    try { await store.social(p) } catch (x) { setErr(errText(x)) } finally { setBusy(false) }
+    try { await store.social(p) } catch (x) { const m = socialErr(p, x); if (m) setErr(m) } finally { setBusy(false) }
   }
 
   return (
