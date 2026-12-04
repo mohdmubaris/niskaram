@@ -14,7 +14,8 @@ const SNOOZE_KEY = 'nk.checkSnooze'
 function snoozed(id: string) {
   try { const m = JSON.parse(localStorage.getItem(SNOOZE_KEY) || '{}') as Record<string, number>; return (m[id] || 0) > Date.now() } catch { return false }
 }
-function snooze(id: string, min: number) {
+/** Also used by Salah Lock's "I'll go and pray now", so the same question doesn't pop up twice. */
+export function snooze(id: string, min: number) {
   try {
     const m = JSON.parse(localStorage.getItem(SNOOZE_KEY) || '{}') as Record<string, number>
     m[id] = Date.now() + min * 60000

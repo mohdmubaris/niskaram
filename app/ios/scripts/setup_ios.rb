@@ -6,6 +6,9 @@
 #      SalahMateWidget  - home-screen + lock-screen widgets + the Dynamic Island prayer Live Activity
 #      SalahMateMonitor - Screen Time: locks/unlocks apps at prayer times while the app is closed
 #      SalahMateShield  - Screen Time: the "Time for salah" screen shown on a locked app
+#      SalahMateAction  - Screen Time: the "I've prayed" / "Emergency" buttons on that screen
+#                         (only with SHIELDBUTTONS=on: its app ID needs Apple's Family Controls
+#                          distribution approval too; without it the screen's button just closes the app)
 # Safe to run more than once. Run from app/ios/App:  ruby ../scripts/setup_ios.rb
 # SCREENTIME=off leaves out Screen Time (Family Controls distribution is approved, so it is on by default).
 require 'xcodeproj'
@@ -14,6 +17,7 @@ proj = Xcodeproj::Project.open('App.xcodeproj')
 app = proj.targets.find { |t| t.name == 'App' } or abort('App target not found')
 app_group = proj.main_group.children.find { |g| g.respond_to?(:path) && g.path == 'App' } || proj.main_group.find_subpath('App', true)
 SCREENTIME = ENV.fetch('SCREENTIME', 'on') != 'off'
+SHIELDBUTTONS = SCREENTIME && ENV.fetch('SHIELDBUTTONS', 'off') == 'on'
 VERSION = app.build_configurations.first.build_settings['MARKETING_VERSION'] || '1.0'
 BUILD = app.build_configurations.first.build_settings['CURRENT_PROJECT_VERSION'] || '1'
 
@@ -55,6 +59,11 @@ app.add_file_references([plugin_ref]) unless app.source_build_phase.files_refere
 shared_group = proj.main_group.children.find { |g| g.respond_to?(:path) && g.path == 'Shared' } || proj.main_group.new_group('Shared', 'Shared')
 shared_ref = file_in(shared_group, 'ScreenTimeShared.swift')
 app.add_file_references([shared_ref]) unless app.source_build_phase.files_references.include?(shared_ref)
+# Salah Lock (the person's own lock) + its schedules
+lock_ref = file_in(shared_group, 'SalahLockShared.swift')
+app.add_file_references([lock_ref]) unless app.source_build_phase.files_references.include?(lock_ref)
+lock_sched_ref = file_in(shared_group, 'SalahLockSchedule.swift')
+app.add_file_references([lock_sched_ref]) unless app.source_build_phase.files_references.include?(lock_sched_ref)
 
 # Dynamic Island / lock-screen Live Activity: shared model + app-side controller
 live_ref = file_in(shared_group, 'PrayerLiveShared.swift')
@@ -100,8 +109,11 @@ end
 # Live Activities need iOS 16.2, so the widget extension targets 16.2 (the app itself still runs on 16.0)
 add_extension(proj, app, embed, 'SalahMateWidget', 'app.niskaram.widget', ['SalahMateWidget.swift', 'MoreWidgets.swift', 'PrayerLiveActivity.swift'], %w[WidgetKit SwiftUI ActivityKit AppIntents], [live_ref], '16.2')
 if SCREENTIME
-  add_extension(proj, app, embed, 'SalahMateMonitor', 'app.niskaram.monitor', ['SalahMonitor.swift'], %w[DeviceActivity ManagedSettings FamilyControls], [shared_ref])
-  add_extension(proj, app, embed, 'SalahMateShield', 'app.niskaram.shield', ['SalahShield.swift'], %w[ManagedSettings ManagedSettingsUI])
+  add_extension(proj, app, embed, 'SalahMateMonitor', 'app.niskaram.monitor', ['SalahMonitor.swift'], %w[DeviceActivity ManagedSettings FamilyControls], [shared_ref, lock_ref])
+  add_extension(proj, app, embed, 'SalahMateShield', 'app.niskaram.shield', ['SalahShield.swift'], %w[ManagedSettings ManagedSettingsUI FamilyControls], [lock_ref])
+  if SHIELDBUTTONS
+    add_extension(proj, app, embed, 'SalahMateAction', 'app.niskaram.shieldaction', ['SalahAction.swift'], %w[DeviceActivity ManagedSettings FamilyControls], [shared_ref, lock_ref, lock_sched_ref])
+  end
 end
 
 proj.save

@@ -61,6 +61,12 @@ export function More() {
         </Link>
       </div>
 
+      <Link to="/salah-lock" className="card sl-entry" style={{ textDecoration: 'none', color: 'inherit' }}>
+        <span className="sl-entry-ic" aria-hidden>🔒</span>
+        <div className="grow"><b>Salah Lock</b><p className="faint">Lock Instagram, YouTube, TikTok… until you pray</p></div>
+        <span className="flip" aria-hidden>›</span>
+      </Link>
+
       <div className="card">
         <div className="row">
           <label className="avatar photo-pick" style={{ width: 72, height: 72, fontSize: 34 }} title="Change profile photo">

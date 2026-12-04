@@ -24,7 +24,7 @@ import java.util.Locale;
 public class LockActivity extends Activity {
     static final String ACTION_FINISH = "app.niskaram.LOCK_FINISH";
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private TextView timer, title;
+    private TextView timer, title, body;
 
     static void show(Context ctx, String pkg) {
         Intent i = new Intent(ctx, LockActivity.class);
@@ -57,7 +57,8 @@ public class LockActivity extends Activity {
         timer = text("", 52, Color.WHITE, true);
         root.addView(timer);
         root.addView(text("إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا", 22, 0xFFCFE9FF, false));
-        root.addView(text("Your family turned on salah time. Pray, then mark it in SalahMate and your apps open again. You can also ask your parent for a few minutes.", 15, 0xDDFFFFFF, false));
+        body = text("", 15, 0xDDFFFFFF, false);
+        root.addView(body);
 
         Button open = new Button(this);
         open.setText("Open SalahMate");
@@ -101,10 +102,14 @@ public class LockActivity extends Activity {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             long now = System.currentTimeMillis();
-            LockRules r = LockRules.load(LockActivity.this);
-            long until = r.activeUntil(now);
+            LockRules r = LockRules.active(LockActivity.this, now);
+            long until = r == null ? 0 : r.activeUntil(now);
             if (until <= 0) { finishLock(); return; }
-            title.setText(r.reason);
+            title.setText(r.title(now));
+            body.setText(!r.body.isEmpty() ? r.body : r.own
+                ? "Pray first, then open SalahMate and tap “I’ve prayed”. Allah sees everything."
+                : "Your family turned on salah time. Pray, then mark it in SalahMate and your apps open again. You can also ask your parent for a few minutes.");
+            timer.setVisibility(r.own ? android.view.View.GONE : android.view.View.VISIBLE);
             long s = (until - now) / 1000;
             timer.setText(s >= 3600
                 ? String.format(Locale.US, "%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60)

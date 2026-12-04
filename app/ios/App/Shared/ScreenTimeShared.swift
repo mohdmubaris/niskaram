@@ -66,10 +66,14 @@ enum SalahScreenTime {
     }
 
     /// Ask iOS to wake the monitor extension at every lock start/end, so locking keeps working
-    /// while SalahMate is closed. (Apple allows up to 20 schedules, each at least 15 minutes.)
+    /// while SalahMate is closed. (Apple allows up to 20 schedules, each at least 15 minutes:
+    /// up to 12 here, 6 for Salah Lock.)
     static func schedule(_ r: Rules) {
         let center = DeviceActivityCenter()
-        center.stopMonitoring()
+        // only this lock's schedules: Salah Lock ("sl-…") keeps its own
+        // (an empty list would stop every schedule, so only call it with names)
+        let mine = center.activities.filter { $0.rawValue.hasPrefix("salah-") }
+        if !mine.isEmpty { center.stopMonitoring(mine) }
         let now = Date().timeIntervalSince1970 * 1000
         var spans: [(Double, Double, String)] = []
         if r.manualUntil > now { spans.append((now, r.manualUntil, "manual")) }
@@ -80,7 +84,7 @@ enum SalahScreenTime {
             }
         }
         let cal = Calendar.current
-        for (i, span) in spans.prefix(18).enumerated() {
+        for (i, span) in spans.prefix(12).enumerated() {
             let startMs = max(span.0, now + 1000)
             let endMs = max(span.1, startMs + 15 * 60000) // Apple's minimum interval is 15 minutes
             let comps: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]

@@ -2088,3 +2088,29 @@ img, svg { -webkit-user-drag: none; }
 }
 .skin-grid.four { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 380px) { .skin-grid.four { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------------- Salah Lock ---------------- */
+.sl-entry { display: flex; align-items: center; gap: 14px; }
+.sl-entry-ic { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 24px; flex-shrink: 0;
+  background: linear-gradient(145deg, #fff4c2, var(--accent)); }
+.sl-entry p { font-size: 13px; }
+.sl-hero { padding: 22px; display: grid; gap: 8px; }
+.sl-hero-ic { font-size: 34px; }
+.sl-status { border: 1.5px solid var(--border); }
+.sl-status.on { border-color: var(--accent); background: linear-gradient(145deg, var(--surface), var(--accent-100)); }
+.sl-apps { display: flex; flex-wrap: wrap; gap: 6px; }
+.sl-app { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 999px; font-weight: 700; font-size: 13px;
+  background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); max-width: 100%; }
+.sl-app span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-app i { font-style: normal; opacity: 0.7; }
+.sl-app.on { background: var(--accent); color: var(--accent-on); border-color: transparent; }
+.sl-app.on i { opacity: 1; }
+.sl-how p { font-size: 14px; line-height: 1.5; }
+.sl-lock { overflow-y: auto; z-index: 102; }
+.sl-ghost { background: rgba(255, 255, 255, 0.15) !important; color: #fff !important; }
+.sl-confirm { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 18px; padding: 14px; }
+.sl-emergency { display: grid; gap: 8px; margin-top: 8px; }
+.sl-emergency small { opacity: 0.8; }
+.sl-emergency .lock-sit { flex: 1; text-align: center; }
+.sl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sl-chips .chip-btn { white-space: nowrap; }

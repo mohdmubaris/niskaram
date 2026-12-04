@@ -14,6 +14,7 @@ import { Admin } from './pages/Admin'
 import { AuthPage, Splash } from './pages/Auth'
 import { Duas } from './pages/Duas'
 import { ChildGuard, FamilyPage } from './pages/Family'
+import { SalahLockGuard, SalahLockPage } from './pages/SalahLock'
 import { Home } from './pages/Home'
 import { More } from './pages/More'
 import { Onboarding } from './pages/Onboarding'
@@ -98,6 +99,7 @@ function Shell() {
           <Route path="/duas" element={<Duas />} />
           <Route path="/family" element={<FamilyPage />} />
           <Route path="/more" element={<More />} />
+          <Route path="/salah-lock" element={<SalahLockPage />} />
           {/* The owner's dashboard: website only (type /#/manage), never linked or opened in the phone apps */}
           <Route path="/manage" element={isNative ? <Navigate to="/" replace /> : <Admin />} />
           {/* old admin address no longer opens the dashboard */}
@@ -109,6 +111,7 @@ function Shell() {
         <DuasShortcut />
       </main>
       <TabBar />
+      <SalahLockGuard />
       <ChildGuard />
       <PrayerCheck />
       <NudgeInbox />

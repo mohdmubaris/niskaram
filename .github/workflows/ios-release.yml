@@ -24,6 +24,10 @@ on:
         description: Include Screen Time locks (Family Controls distribution is approved; untick only to leave them out)
         type: boolean
         default: true
+      shieldbuttons:
+        description: "Salah Lock buttons on the lock screen (\"I've prayed\" / Emergency). Tick only after Apple approves Family Controls (Distribution) for app.niskaram.shieldaction"
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-release
@@ -35,6 +39,7 @@ permissions:
 env:
   # my-devices builds always include Screen Time (Apple's development permission needs no approval)
   WITH_SCREENTIME: ${{ (inputs.target == 'my-devices' || inputs.screentime) && 'on' || 'off' }}
+  WITH_SHIELDBUTTONS: ${{ (inputs.target == 'my-devices' || inputs.shieldbuttons) && 'on' || 'off' }}
   EXPORT_METHOD: ${{ inputs.target == 'my-devices' && 'debugging' || 'app-store-connect' }}
   EXPORT_DEST: ${{ inputs.target == 'my-devices' && 'export' || 'upload' }}
 
@@ -69,7 +74,7 @@ jobs:
           if [ "$HAS_P8" != true ]; then echo "::error::Add the private key as the repository secret ASC_KEY_P8"; ok=0; fi
           [ $ok = 1 ] || exit 1
           { echo "APPLE_TEAM_ID=$TEAM"; echo "ASC_KEY_ID=$KEY"; echo "ASC_ISSUER_ID=$ISSUER"; } >> "$GITHUB_ENV"
-          echo "Team $TEAM · key $KEY · target ${{ inputs.target }} · Screen Time $WITH_SCREENTIME"
+          echo "Team $TEAM · key $KEY · target ${{ inputs.target }} · Screen Time $WITH_SCREENTIME · lock-screen buttons $WITH_SHIELDBUTTONS"
 
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
@@ -88,6 +93,7 @@ jobs:
         working-directory: app/ios/App
         env:
           SCREENTIME: ${{ env.WITH_SCREENTIME }}
+          SHIELDBUTTONS: ${{ env.WITH_SHIELDBUTTONS }}
         run: |
           gem install xcodeproj --no-document
           ruby ../scripts/setup_ios.rb

@@ -83,6 +83,14 @@ public class NiskaramNativePlugin extends Plugin {
         call.resolve();
     }
 
+    /** The person's own Salah Lock (same shape as setRules, kept apart from the parent's rules). */
+    @PluginMethod
+    public void setSelfRules(PluginCall call) {
+        LockRules.save(getContext(), LockRules.SELF, call.getData().toString());
+        LockService.sync(getContext());
+        call.resolve();
+    }
+
     /** A notification button the user pressed (reminder answer, unlock approval), if any. */
     @PluginMethod
     public void takePushAction(PluginCall call) {

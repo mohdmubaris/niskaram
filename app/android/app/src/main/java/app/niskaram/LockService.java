@@ -26,11 +26,14 @@ public class LockService extends Service {
     private String lastForeground = "";
     private boolean lastActive;
 
-    /** Start or stop the service to match the saved rules. */
+    /** Start or stop the service to match the saved rules (the parent's and the person's own). */
+    static boolean anythingAhead(Context ctx, long now) {
+        return LockRules.load(ctx, LockRules.PARENT).anythingAhead(now) || LockRules.load(ctx, LockRules.SELF).anythingAhead(now);
+    }
+
     static void sync(Context ctx) {
-        LockRules r = LockRules.load(ctx);
         Intent i = new Intent(ctx, LockService.class);
-        if (r.anythingAhead(System.currentTimeMillis())) {
+        if (anythingAhead(ctx, System.currentTimeMillis())) {
             try { if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i); else ctx.startService(i); } catch (Exception ignored) { }
         } else {
             ctx.stopService(i);
@@ -42,13 +45,14 @@ public class LockService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Parental controls", NotificationManager.IMPORTANCE_LOW));
+            nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Salah lock", NotificationManager.IMPORTANCE_LOW));
         }
+        boolean parent = LockRules.load(this, LockRules.PARENT).anythingAhead(System.currentTimeMillis());
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         Notification n = new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_niskaram)
-            .setContentTitle("SalahMate parental controls are on")
-            .setContentText("Set up by your family. Apps lock at salah time until you pray.")
+            .setContentTitle(parent ? "SalahMate parental controls are on" : "SalahMate Salah Lock is on")
+            .setContentText(parent ? "Set up by your family. Apps lock at salah time until you pray." : "Your chosen apps lock at prayer time until you pray.")
             .setOngoing(true)
             .setContentIntent(open)
             .build();
@@ -63,9 +67,9 @@ public class LockService extends Service {
         @Override
         public void run() {
             long now = System.currentTimeMillis();
-            LockRules r = LockRules.load(LockService.this);
-            if (!r.anythingAhead(now)) { stopSelf(); LockActivity.close(LockService.this); return; }
-            boolean active = r.activeUntil(now) > 0;
+            if (!anythingAhead(LockService.this, now)) { stopSelf(); LockActivity.close(LockService.this); return; }
+            LockRules r = LockRules.active(LockService.this, now);
+            boolean active = r != null;
             if (active) {
                 String fg = foregroundApp();
                 if (r.blocks(fg, LockService.this)) LockActivity.show(LockService.this, fg);

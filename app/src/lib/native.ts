@@ -28,6 +28,8 @@ interface NativeApi {
   openOverlaySettings(): Promise<void>
   installedApps(): Promise<{ apps: AppInfo[] }>
   setRules(r: LockRules): Promise<void>
+  /** the person's own Salah Lock: same shape, kept apart from the parent's rules */
+  setSelfRules(r: LockRules & { body?: string; windows: { start: number; end: number; key: string; title?: string }[] }): Promise<void>
   takePushAction(): Promise<{ action?: PushAction }>
   addListener(ev: 'pushAction', cb: () => void): Promise<{ remove: () => void }>
 }
@@ -39,14 +41,30 @@ export const platform = Capacitor.getPlatform() // 'web' | 'android' | 'ios'
  * this phone; locking applies Apple's shield screen during prayer windows, even when SalahMate is closed.
  * Needs Apple's Family Controls permission (works in App Store / TestFlight builds, not sideloaded ones).
  */
-export interface ScreenTimeStatus { available: boolean; status: 'approved' | 'denied' | 'notDetermined' | 'unavailable'; apps: number; categories: number; sites: number; error?: string }
+export interface ScreenTimeStatus { available: boolean; status: 'approved' | 'denied' | 'notDetermined' | 'unavailable'; apps: number; categories: number; sites: number; error?: string; buttons?: boolean }
+/** scope 'self' = the person's own Salah Lock apps; otherwise the apps a parent locks */
+type Scope = { scope?: 'self' }
+export interface SelfLockConfig {
+  on: boolean
+  /** start / end in minutes after midnight, repeated daily */
+  windows: { key: string; name: string; start: number; end: number }[]
+  done: string[]
+  excusedDay: string
+  emergencyMin: number
+  emergencyPerDay: number
+}
+/** locked = the prayer key whose lock is on now ('' = apps open) */
+export interface SelfLockState { locked: string; emergencyUntil: number; emergencyLeft: number; buttons?: boolean }
 export const ScreenTime = registerPlugin<{
-  status(): Promise<ScreenTimeStatus>
-  authorize(o: { child: boolean }): Promise<ScreenTimeStatus>
-  pickApps(): Promise<ScreenTimeStatus & { saved: boolean }>
+  status(o?: Scope): Promise<ScreenTimeStatus>
+  authorize(o: { child: boolean } & Scope): Promise<ScreenTimeStatus>
+  pickApps(o?: Scope): Promise<ScreenTimeStatus & { saved: boolean }>
   setRules(r: LockRules): Promise<void>
   /** native sheet listing the chosen apps with their icons; change = the person tapped Change */
-  showApps(): Promise<{ change: boolean }>
+  showApps(o?: Scope & { canChange?: boolean }): Promise<{ change: boolean }>
+  setSelfLock(c: SelfLockConfig): Promise<SelfLockState>
+  selfEmergency(o: { minutes: number }): Promise<SelfLockState & { ok: boolean }>
+  selfState(): Promise<SelfLockState>
 }>('ScreenTime')
 
 /** iPhone only: hands widget data to the home-screen / lock-screen widgets (App Group). */
