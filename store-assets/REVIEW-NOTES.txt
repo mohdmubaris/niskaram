@@ -1,0 +1,17 @@
+Thank you for the review. About guideline 2.5.1 (Screen Time APIs without the Family Controls entitlement):
+
+Build {BUILD} is signed with the Family Controls (Distribution) entitlement, com.apple.developer.family-controls, in every part that uses Screen Time:
+- app.niskaram (the app: FamilyControls authorization and the app picker)
+- app.niskaram.monitor (DeviceActivityMonitor extension)
+- app.niskaram.shield (ShieldConfiguration extension)
+We checked the signed binaries and their App Store provisioning profiles before uploading. The widget extension does not use Screen Time.
+
+How SalahMate uses Screen Time:
+1. Salah Lock (More > Salah Lock): the user chooses apps on their own iPhone (individual authorization, Apple's FamilyActivityPicker). At each prayer time those apps are shielded until the user confirms they have prayed, or uses a few emergency minutes. The user can change or switch it off at any time. App choices never leave the device.
+2. Family salah time (Family tab): a parent can turn on prayer-time locks for a child's iPhone after the child's device grants Family Controls (child authorization).
+
+What's new in this build:
+- Fixes for the prayer check-in pop-up and reminder notifications
+- Salah Lock: clearer lock screen, settings editable at any time
+- A choice of adhan voices
+- A new "Dusk" appearance (More > Appearance)

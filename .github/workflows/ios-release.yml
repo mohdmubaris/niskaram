@@ -18,8 +18,16 @@ on:
       target:
         description: "testflight = upload for TestFlight / App Store · my-devices = only your registered iPhones, with Screen Time locks"
         type: choice
-        options: [testflight, my-devices]
+        options: [testflight, my-devices, submit-for-review]
         default: testflight
+      build:
+        description: "submit-for-review only: build number to send (empty = the newest upload)"
+        type: string
+        default: ''
+      dry_run:
+        description: "submit-for-review only: show what would happen without changing anything"
+        type: boolean
+        default: false
       screentime:
         description: Include Screen Time locks (Family Controls distribution is approved; untick only to leave them out)
         type: boolean
@@ -49,6 +57,7 @@ env:
 
 jobs:
   ios-release:
+    if: inputs.target != 'submit-for-review'
     runs-on: xcode-27
     timeout-minutes: 75
     steps:
@@ -245,6 +254,32 @@ jobs:
         if: always()
         with: { retention-days: 7, name: 'SalahMate-${{ inputs.target }}-ipa', path: '${{ runner.temp }}/out/*.ipa', if-no-files-found: ignore }
 
+      - name: Remove the API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
+
+  # target = submit-for-review: attach an uploaded build to the version in progress, put
+  # store-assets/REVIEW-NOTES.txt at the top of the App Review notes, and submit it for review.
+  submit:
+    if: inputs.target == 'submit-for-review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send the build to App Review
+        env:
+          S_KEY: ${{ secrets.ASC_KEY_ID }}
+          S_ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BUILD: ${{ inputs.build }}
+          NOTES_FILE: store-assets/REVIEW-NOTES.txt
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: |
+          set -a; . app/ios/release.config; set +a
+          export ASC_KEY_ID="${S_KEY:-$KEY_ID}" ASC_ISSUER_ID="${S_ISSUER:-$ISSUER_ID}"
+          mkdir -p "$RUNNER_TEMP/keys"; export KEYFILE="$RUNNER_TEMP/keys/key.p8"
+          python3 -m pip install --quiet "pyjwt[crypto]"
+          python3 app/ios/scripts/asc_submit.py
       - name: Remove the API key
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
