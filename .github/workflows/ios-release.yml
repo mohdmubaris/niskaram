@@ -24,6 +24,10 @@ on:
         description: Include Screen Time locks (Family Controls distribution is approved; untick only to leave them out)
         type: boolean
         default: true
+      upload:
+        description: "Upload to App Store Connect (untick to only build and check the signed app)"
+        type: boolean
+        default: true
       shieldbuttons:
         description: "Salah Lock buttons on the lock screen (\"I've prayed\" / Emergency). Tick only after Apple approves Family Controls (Distribution) for app.niskaram.shieldaction"
         type: boolean
@@ -41,7 +45,7 @@ env:
   WITH_SCREENTIME: ${{ (inputs.target == 'my-devices' || inputs.screentime) && 'on' || 'off' }}
   WITH_SHIELDBUTTONS: ${{ (inputs.target == 'my-devices' || inputs.shieldbuttons) && 'on' || 'off' }}
   EXPORT_METHOD: ${{ inputs.target == 'my-devices' && 'debugging' || 'app-store-connect' }}
-  EXPORT_DEST: ${{ inputs.target == 'my-devices' && 'export' || 'upload' }}
+  EXPORT_DEST: ${{ (inputs.target == 'my-devices' || !inputs.upload) && 'export' || 'upload' }}
 
 jobs:
   ios-release:
@@ -171,8 +175,7 @@ jobs:
             exit $rc
           fi
 
-      - name: Export (and upload to App Store Connect)
-        working-directory: app/ios/App
+      - name: Write export options
         run: |
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
@@ -186,6 +189,42 @@ jobs:
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           EOF
+
+      - name: Check the signed app keeps the Screen Time permission
+        # Apple rejected build 17 (guideline 2.5.1) saying it used Screen Time without the Family Controls
+        # entitlement. Export a copy locally, list each part's signed entitlements and profile, and stop
+        # before uploading if the permission is missing anywhere it is needed.
+        if: env.WITH_SCREENTIME == 'on'
+        working-directory: app/ios/App
+        run: |
+          sed "s#<string>${EXPORT_DEST}</string>#<string>export</string>#" "$RUNNER_TEMP/ExportOptions.plist" > "$RUNNER_TEMP/CheckOptions.plist" 2>/dev/null || true
+          if [ ! -f "$RUNNER_TEMP/ExportOptions.plist" ]; then echo "::error::ExportOptions.plist missing"; exit 1; fi
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/SalahMate.xcarchive" \
+            -exportPath "$RUNNER_TEMP/check" -exportOptionsPlist "$RUNNER_TEMP/CheckOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" > "$RUNNER_TEMP/check.log" 2>&1 \
+            || { tail -40 "$RUNNER_TEMP/check.log"; exit 1; }
+          IPA=$(ls "$RUNNER_TEMP"/check/*.ipa | head -1); rm -rf "$RUNNER_TEMP/ipa"; mkdir -p "$RUNNER_TEMP/ipa"; unzip -q "$IPA" -d "$RUNNER_TEMP/ipa"
+          bad=0
+          while IFS= read -r b; do
+            name=$(basename "$b"); id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$b/Info.plist")
+            ent=$(codesign -d --entitlements - --xml "$b" 2>/dev/null | plutil -convert json -o - - 2>/dev/null)
+            prof=$(security cms -D -i "$b/embedded.mobileprovision" 2>/dev/null | plutil -extract Entitlements json -o - - 2>/dev/null)
+            pname=$(security cms -D -i "$b/embedded.mobileprovision" 2>/dev/null | plutil -extract Name raw -o - - 2>/dev/null)
+            fc_sig=$(echo "$ent" | python3 -c 'import sys,json; d=json.load(sys.stdin) if sys.stdin.readable() else {}; print(d.get("com.apple.developer.family-controls","-"))' 2>/dev/null || echo "-")
+            fc_prof=$(echo "$prof" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d.get("com.apple.developer.family-controls","-"))' 2>/dev/null || echo "-")
+            uses=$(nm -u "$b/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$b/Info.plist")" 2>/dev/null | grep -c -E "FamilyControls|ManagedSettings|DeviceActivity" || true)
+            echo "$name ($id) | profile: $pname | family-controls signed=$fc_sig profile=$fc_prof | Screen Time symbols=$uses"
+            if [ "$uses" != 0 ] && { [ "$fc_sig" = "-" ] || [ "$fc_prof" = "-" ]; }; then
+              echo "::error title=Screen Time permission missing::$name ($id) uses Screen Time but its signed app or profile has no Family Controls entitlement (signed=$fc_sig, profile=$fc_prof)"; bad=1
+            fi
+          done < <(find "$RUNNER_TEMP/ipa/Payload" -name "*.app" -o -name "*.appex" | sort)
+          [ $bad = 0 ] || exit 1
+
+      - name: Export (and upload to App Store Connect)
+        working-directory: app/ios/App
+        run: |
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/SalahMate.xcarchive" \
             -exportPath "$RUNNER_TEMP/out" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -allowProvisioningUpdates \
