@@ -14,6 +14,13 @@ class SalahAction: ShieldActionDelegate {
 
         switch action {
         case .primaryButtonPressed:
+            // Own Salah Lock: the first tap asks "Did you really pray?"; the second opens the apps.
+            if let w = SalahLock.lockedPrayer(at: now), !SalahLock.isConfirming(w.key, now) {
+                SalahLock.startConfirm(w.key, now: now)
+                done(.defer)
+                return
+            }
+            SalahLock.clearConfirm()
             var prayer: String?
             if let w = SalahLock.lockedPrayer(at: now) { prayer = w.key }
             // the parent's salah lock for the same moment (keys look like "2026-12-04:dhuhr")
@@ -28,6 +35,12 @@ class SalahAction: ShieldActionDelegate {
             SalahScreenTime.refresh()
             done(.defer)
         case .secondaryButtonPressed:
+            // "Not yet" on the second step: back to the first screen.
+            if let w = SalahLock.lockedPrayer(at: now), SalahLock.isConfirming(w.key, now) {
+                SalahLock.clearConfirm()
+                done(.close)
+                return
+            }
             let mins = SalahLock.loadConfig()?.emergencyMin ?? 3
             if SalahLock.lockedPrayer(at: now) != nil, let until = SalahLock.useEmergency(minutes: mins, now: now) {
                 SalahLockSchedule.emergency(until: until, now: now)

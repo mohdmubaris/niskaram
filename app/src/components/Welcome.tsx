@@ -9,6 +9,11 @@ const SLIDES = [
     text: 'Exact times for your city, a live countdown, a gentle reminder before adhan and a calm “Have you prayed?” after.',
   },
   {
+    art: (<div className="ws-art ws-a6"><div className="ws-apps">{['📸', '▶️', '👻', '💬'].map((e, k) => <span key={e} style={{ ['--i' as string]: k }}>{e}<i>🔒</i></span>)}</div><span className="ws-bubble b1">🕌 Have you prayed Asr?</span><span className="ws-bubble b2">✅ I’ve prayed</span></div>),
+    title: 'Salah Lock: pray first, scroll later',
+    text: 'Choose the apps that steal your time: social media, videos, games. At every adhan they lock, and they open again only after you’ve prayed.',
+  },
+  {
     art: (<div className="ws-art ws-a2">{['👨', '👩', '👦', '👧'].map((e, i) => <span key={e} className="ws-person" style={{ ['--i' as string]: i }}>{e}<i>{i === 2 ? '⏳' : '✓'}</i></span>)}<span className="ws-tree">🌳</span></div>),
     title: 'Pray together as a family',
     text: 'See who has prayed today, send a kind reminder or a voice note, and grow a shared family garden with every prayer.',
@@ -30,7 +35,7 @@ const SLIDES = [
   },
 ]
 
-/** First-launch welcome: five animated slides introducing the app’s best features. */
+/** First-launch welcome: six animated slides introducing the app’s best features. */
 export function WelcomeSlides({ onDone }: { onDone: () => void }) {
   const [i, setI] = useState(0)
   const touch = useRef<number | null>(null)

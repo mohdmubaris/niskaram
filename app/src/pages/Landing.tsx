@@ -204,6 +204,7 @@ export function Landing() {
         <div className="lp-nav-bar">
           <button className="lp-brand" onClick={() => scrollTo('top')}><Star size={28} /><b>SalahMate</b></button>
           <nav className="lp-links">
+            <button onClick={() => scrollTo('salah-lock')}>Salah Lock</button>
             <button onClick={() => scrollTo('features')}>Features</button>
             <button onClick={() => scrollTo('day')}>A day with it</button>
             <button onClick={() => scrollTo('family')}>Family</button>
@@ -253,7 +254,7 @@ export function Landing() {
           <div className="lp-float f1">🧭 <b>Facing the Qibla</b> ✓</div>
           <div className="lp-float f2">📿 <b>33</b> SubhanAllah</div>
           <div className="lp-float f3">💌 “Time for Asr 🤲”</div>
-          <div className="lp-float f4">🌳 Family garden <b>+1 leaf</b></div>
+          <div className="lp-float f4">🔒 <b>Apps locked</b> until you pray</div>
         </div>
         <button className="lp-scroll-hint" onClick={() => scrollTo('features')} aria-label="Scroll down"><span /></button>
       </section>
@@ -263,7 +264,7 @@ export function Landing() {
         <div className="lp-track">
           {[0, 1].map((k) => (
             <div key={k} className="lp-track-set">
-              {['🕰️ Prayer times', '🧭 Qibla', '👨‍👩‍👧 Family', '🤲 Check-ins', '📿 Tasbih', '📖 Adhkar', '💚 Shukr', '🔔 Reminders', '🌙 Sunnah fasts', '🕌 Jumu‘ah', '🌳 Family garden', '🏅 519 badges', '🌍 3 languages'].map((x) => <span key={x}>{x}</span>)}
+              {['🔒 Salah Lock', '🕰️ Prayer times', '🧭 Qibla', '👨‍👩‍👧 Family', '🤲 Check-ins', '📿 Tasbih', '📖 Adhkar', '💚 Shukr', '🔔 Reminders', '🌙 Sunnah fasts', '🕌 Jumu‘ah', '🌳 Family garden', '🏅 519 badges', '🌍 3 languages'].map((x) => <span key={x}>{x}</span>)}
             </div>
           ))}
         </div>
@@ -275,6 +276,33 @@ export function Landing() {
         <div><b><CountUp to={519} /></b><span>badges to earn</span></div>
         <div><b><CountUp to={3} /></b><span>languages, incl. Arabic</span></div>
         <div><b><CountUp to={0} /></b><span>ads. Ever.</span></div>
+      </section>
+
+      {/* ---------------- Salah Lock spotlight ---------------- */}
+      <section className="lp-section lp-split" id="salah-lock">
+        <div data-reveal>
+          <p className="lp-eyebrow">NEW · SALAH LOCK</p>
+          <h2>Pray first. <span className="lp-grad">Scroll later.</span></h2>
+          <p className="lp-sub" style={{ marginTop: 10 }}>Scrolling through the adhan happens to all of us. Salah Lock locks the apps that steal your time at every prayer, and opens them again only after you’ve prayed.</p>
+          <ul className="lp-list">
+            <li><b>📱 You choose the apps:</b> social media, videos, games, any app on your phone.</li>
+            <li><b>⏰ You choose the moment:</b> at the adhan, a few minutes before for wudu, or a few minutes after.</li>
+            <li><b>✅ “I’ve prayed” opens them:</b> and it’s saved to your salah log. Between you and Allah, who sees everything.</li>
+            <li><b>🆘 Emergencies covered:</b> 2, 3 or 5 minutes when you truly need it, then it locks again.</li>
+            <li><b>📲 iPhone and Android:</b> works even when SalahMate is closed.</li>
+          </ul>
+          <button className="btn accent lp-shine" onClick={() => go('/signup')}>Try Salah Lock free</button>
+        </div>
+        <div className="lp-lock-art" data-reveal style={{ ['--d' as string]: '0.15s' }} aria-hidden>
+          <div className="lp-lock-card">
+            <span className="lp-lock-ic">🕌</span>
+            <b>Have you prayed Asr?</b>
+            <p>This app opens again after you pray. Allah sees everything 🤍</p>
+            <span className="lp-lock-btn">✅ I’ve prayed Asr</span>
+            <span className="lp-lock-btn ghost">🆘 Emergency · 3 min</span>
+          </div>
+          <div className="lp-lock-apps">{['📸', '▶️', '👻', '🎮'].map((e) => <span key={e}>{e}<i>🔒</i></span>)}</div>
+        </div>
       </section>
 
       {/* ---------------- features ---------------- */}
@@ -327,7 +355,7 @@ export function Landing() {
             <li><b>👨 👩 Real family roles:</b> father, mother, son, daughter, grandparents and more, set by the family’s creator.</li>
             <li><b>👀 See today at a glance:</b> who has prayed, who is due, with live updates.</li>
             <li><b>💌 Kind reminders:</b> a message or a short voice note, answered with “Going now” or “Already prayed”.</li>
-            <li><b>🔒 Screen-time help:</b> on Android, parents can lock chosen apps until salah is logged.</li>
+            <li><b>🔒 Screen-time help:</b> on iPhone and Android, parents can lock chosen apps until salah is logged.</li>
             <li><b>🤍 Worship first:</b> everyone earns points & badges, and parents decide if the family sees them.</li>
           </ul>
           <button className="btn accent lp-shine" onClick={() => go('/signup')}>Create your family</button>

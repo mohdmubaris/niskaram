@@ -1,4 +1,5 @@
 import Foundation
+import UserNotifications
 import ActivityKit
 import AppIntents
 import WidgetKit
@@ -72,6 +73,18 @@ enum PrayerLive {
         var pending = defaults.stringArray(forKey: "la.pending") ?? []
         if !pending.contains("\(day)|\(key)") { pending.append("\(day)|\(key)") }
         defaults.set(pending, forKey: "la.pending")
+        cancelCheck(key: key, day: day)
+    }
+
+    /// The app's "Have you prayed X?" notification and its "Going to pray now" follow-up are
+    /// pointless once X is marked here (ids match checkId / followUpId in native.ts).
+    static func cancelCheck(key: String, day: String) {
+        let order = ["fajr", "dhuhr", "asr", "maghrib", "isha"]
+        guard let i = order.firstIndex(of: key), let dom = Int(day.suffix(2)) else { return }
+        let ids = ["\(9000 + dom * 10 + i)", "\(8900 + i)"]
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+        center.removeDeliveredNotifications(withIdentifiers: ids)
     }
 
     static func takePending() -> [[String: String]] {

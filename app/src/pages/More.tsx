@@ -8,7 +8,7 @@ import { autoMadhab, autoMethod, METHOD_LABELS, PRAYERS, type MethodKey } from '
 import { isNative, store } from '../lib/store'
 import { platform, requestNotifications } from '../lib/native'
 import { enablePush } from '../lib/push'
-import { previewAdhan } from '../lib/adhan'
+import { ADHAN_VOICES, previewAdhan } from '../lib/adhan'
 import { play } from '../lib/sfx'
 import { Av, photoFromFile } from '../components/Avatar'
 import { PeriodSettings } from '../components/PeriodTracker'
@@ -29,10 +29,11 @@ async function shareApp(text: string, url?: string) {
 }
 
 
-const SKINS: { id: 'classic' | 'black' | 'golden' | 'glass'; label: string; bg: string; hero: string; card: string }[] = [
+const SKINS: { id: 'classic' | 'black' | 'golden' | 'glass' | 'dusk'; label: string; bg: string; hero: string; card: string }[] = [
   { id: 'classic', label: '🌿 Classic', bg: '#f3f8f5', hero: 'linear-gradient(140deg, #063d27, #22a56c)', card: '#ffffff' },
   { id: 'black', label: '🖤 Black', bg: '#000000', hero: 'linear-gradient(140deg, #000, #2a2a2a)', card: '#141414' },
   { id: 'golden', label: '✨ Golden', bg: '#fbf6ea', hero: 'linear-gradient(140deg, #5a3d08, #d4a537)', card: '#fffdf7' },
+  { id: 'dusk', label: '🌙 Dusk', bg: 'linear-gradient(180deg, #0b2a6e, #1557d1 55%, #ff8a3c)', hero: 'linear-gradient(140deg, #ff8a2e, #e8401c 55%, #1a3f9e)', card: 'rgba(8,20,58,.75)' },
   { id: 'glass', label: '🫧 Glass', bg: 'linear-gradient(165deg, #c7d6ff, #ecd5ff 55%, #c9f3ea)', hero: 'linear-gradient(140deg, rgba(79,70,229,.8), rgba(219,39,119,.55))', card: 'rgba(255,255,255,.55)' },
 ]
 
@@ -122,7 +123,7 @@ export function More() {
             </button>
           ))}
         </div>
-        <div className="list-item" style={{ opacity: prefs.skin === 'black' ? 0.5 : 1 }}><span>🌗</span><div className="grow"><b>Mode</b>{prefs.skin === 'black' && <p className="faint">Black is always dark</p>}</div>
+        <div className="list-item" style={{ opacity: prefs.skin === 'black' || prefs.skin === 'dusk' ? 0.5 : 1 }}><span>🌗</span><div className="grow"><b>Mode</b>{(prefs.skin === 'black' || prefs.skin === 'dusk') && <p className="faint">{prefs.skin === 'black' ? 'Black' : 'Dusk'} is always dark</p>}</div>
           <div className="seg" style={{ width: 200 }}>{(['system', 'light', 'dark'] as const).map((m) => <button key={m} className={prefs.theme === m ? 'on' : ''} onClick={() => setPrefs({ theme: m })}>{t(m)}</button>)}</div>
         </div>
         <div className="list-item"><span>🎨</span><div className="grow"><b>{t('accent')}</b>
@@ -169,9 +170,24 @@ export function More() {
         <h3>{t('notifications')}</h3>
         <label className="list-item" style={{ cursor: 'pointer' }}><span>🕌</span>
           <div className="grow"><b>Adhan at prayer times</b><p className="faint">Plays the adhan (30 seconds), even when the app is closed or the phone is locked. Press a volume button or swipe the notification away to stop it</p></div>
-          <button type="button" className="icon-btn" aria-label="Play the adhan" onClick={(e) => { e.preventDefault(); previewAdhan() }}>▶</button>
-          <input type="checkbox" className="switch" checked={prefs.adhanOn !== false} onChange={(e) => setPrefs({ adhanOn: e.target.checked })} />
+                    <input type="checkbox" className="switch" checked={prefs.adhanOn !== false} onChange={(e) => setPrefs({ adhanOn: e.target.checked })} />
         </label>
+        {prefs.adhanOn !== false && (
+          <div className="adhan-voices" role="radiogroup" aria-label="Adhan voice">
+            {ADHAN_VOICES.map((v) => {
+              const on = (prefs.adhanVoice || 'classic') === v.id
+              return (
+                <div key={v.id} className={`adhan-voice ${on ? 'on' : ''}`}>
+                  <button type="button" role="radio" aria-checked={on} className="grow" onClick={() => setPrefs({ adhanVoice: v.id })}>
+                    <b>{on ? '● ' : '○ '}{v.label}</b><small className="faint">{v.hint}</small>
+                  </button>
+                  <button type="button" className="icon-btn" aria-label={`Listen to ${v.label}`} onClick={() => previewAdhan(v.id)}>▶</button>
+                </div>
+              )
+            })}
+            <small className="faint">Recordings from Wikimedia Commons: {ADHAN_VOICES.map((v) => v.credit).join(' · ')}</small>
+          </div>
+        )}
         {platform === 'ios' && <LiveSettings />}
         <label className="list-item"><Icon.bell /><b className="grow">{t('reminder')}</b>
           <select className="input" style={{ width: 'auto', height: 40 }} value={prefs.reminderMin} onChange={(e) => setPrefs({ reminderMin: Number(e.target.value) })}>{[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m ? `${m} ${t('minutes')}` : 'Off'}</option>)}</select>

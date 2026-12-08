@@ -9,7 +9,7 @@ import { AppProvider, useApp } from './lib/app'
 import { useT } from './lib/i18n'
 import { haptic } from './lib/haptics'
 import { useAdhanAtPrayerTimes } from './lib/adhan'
-import { isNative, store } from './lib/store'
+import { isNative, store, wasSignedIn } from './lib/store'
 import { Admin } from './pages/Admin'
 import { AuthPage, Splash } from './pages/Auth'
 import { Duas } from './pages/Duas'
@@ -63,7 +63,7 @@ function Shell() {
   const [forceGo, setForceGo] = useState(false)
   useEffect(() => {
     const a = setTimeout(() => setMinSplash(false), 2200)
-    const b = setTimeout(() => setForceGo(true), 7000) // never stay on the splash forever
+    const b = setTimeout(() => setForceGo(true), wasSignedIn() ? 22000 : 7000) // never stay on the splash forever
     return () => { clearTimeout(a); clearTimeout(b) }
   }, [])
   const leaving = (!minSplash && authReady) || forceGo

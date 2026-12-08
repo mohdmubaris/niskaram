@@ -31,10 +31,12 @@ unless app_group.files.any? { |f| f.path == 'GoogleService-Info.plist' }
 end
 file_in(app_group, 'App.entitlements')
 
-# The adhan clip, used as the prayer-time notification sound
-if File.exist?('App/adhan.wav') && !app_group.files.any? { |f| f.path == 'adhan.wav' }
-  app.resources_build_phase.add_file_reference(app_group.new_reference('adhan.wav'))
-  puts 'Added adhan.wav'
+# The adhan clips (one per voice), used as the prayer-time notification sound
+Dir.glob('App/adhan*.wav').sort.each do |f|
+  name = File.basename(f)
+  next if app_group.files.any? { |r| r.path == name }
+  app.resources_build_phase.add_file_reference(app_group.new_reference(name))
+  puts "Added #{name}"
 end
 app.build_configurations.each do |c|
   c.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'App/App.entitlements'

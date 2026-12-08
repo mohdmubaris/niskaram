@@ -22,6 +22,7 @@ import { DailyHabits, ExcuseCard, JumuahCard, QadaTick, SunnahFastCard, WeeklyRe
 import { AFTER_SALAH } from '../data/adhkar'
 import { PeriodCard, usePeriodExcuse } from '../components/PeriodTracker'
 import { Announcement } from '../components/AdminPanels'
+import { SalahLockIntro } from './SalahLock'
 
 
 export function useNow(ms = 1000) {
@@ -106,8 +107,8 @@ export function Home() {
   const pauseReminders = period.active || !!log?.excused
   useEffect(() => {
     if (!place) return
-    scheduleNotifications(place, prefs, lang, { beforeMin: pauseReminders ? 0 : prefs.reminderMin, checkAfterMin: pauseReminders ? 0 : prefs.checkAfterMin, logged: log || undefined, shukrOn: prefs.shukrOn, shukrTime: prefs.shukrTime, morningOn: prefs.morningOn, adhanOn: prefs.adhanOn !== false && !pauseReminders })
-  }, [place, prefs.method, prefs.madhab, prefs.reminderMin, prefs.checkAfterMin, prefs.shukrOn, prefs.shukrTime, prefs.morningOn, prefs.adhanOn, lang, log === null, pauseReminders]) // eslint-disable-line react-hooks/exhaustive-deps
+    scheduleNotifications(place, prefs, lang, { beforeMin: pauseReminders ? 0 : prefs.reminderMin, checkAfterMin: pauseReminders ? 0 : prefs.checkAfterMin, logged: log || undefined, shukrOn: prefs.shukrOn, shukrTime: prefs.shukrTime, morningOn: prefs.morningOn, adhanOn: prefs.adhanOn !== false && !pauseReminders, adhanVoice: prefs.adhanVoice })
+  }, [place, prefs.method, prefs.madhab, prefs.reminderMin, prefs.checkAfterMin, prefs.shukrOn, prefs.shukrTime, prefs.morningOn, prefs.adhanOn, prefs.adhanVoice, lang, log === null, pauseReminders]) // eslint-disable-line react-hooks/exhaustive-deps
   const liveOpts = { on: prefs.liveActivity !== false && !pauseReminders, lead: prefs.liveLead ?? 10, prayers: prefs.livePrayers || [...PRAYERS] }
   const liveSig = JSON.stringify(liveOpts)
   useEffect(() => {
@@ -228,6 +229,7 @@ export function Home() {
           <label className="check"><input type="checkbox" checked={!!log.fast} onChange={(e) => store.setStatus(user.uid, key, 'fast', e.target.checked || null)} />{t('fasting')}</label>
         </div>
       </div>
+      <SalahLockIntro />
       <JumuahCard user={user} dayKeyStr={key} log={log} times={times} now={now} />
       <SunnahFastCard user={user} times={times} now={now} />
       <PeriodCard user={user} dayKeyStr={key} />

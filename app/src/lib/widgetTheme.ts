@@ -23,9 +23,11 @@ export function widgetTheme(skin: Skin, mode: 'system' | 'light' | 'dark', accen
     'golden-light': { bg: ['#fffdf7', '#fbf6ea', '#f3e4bd'], ink: '#2b2210', sub: '#8a6012', hi: '#a87a1c', done: '#fffdf7' },
     'glass-light': { bg: ['#dbe5ff', '#eedcff', '#d6f5ee'], ink: '#131c36', sub: '#4f46e5', hi: accOnLight, done: '#ffffff' },
     'glass-dark': { bg: ['#0b1024', '#24145a', '#4a1650'], ink: '#eef1ff', sub: '#a5b4fc', hi: acc, done: '#0b1024' },
+    'dusk-dark': { bg: ['#06112e', '#1557d1', '#ff8a3c'], ink: '#fff4e8', sub: '#ffc68a', hi: '#ffb04a', done: '#06112e' },
     'golden-dark': { bg: ['#2a1c03', '#5c3f0a', '#9a6c14'], ink: '#f8edd3', sub: '#ecc977', hi: '#f0d48a', done: '#2a1c03' },
   }
   if (skin === 'black') return { light: pal['black-dark'], dark: pal['black-dark'] }
+  if (skin === 'dusk') return { light: pal['dusk-dark'], dark: pal['dusk-dark'] }
   const l = pal[`${skin}-light`] || pal['classic-light']
   const d = pal[`${skin}-dark`] || pal['classic-dark']
   if (mode === 'light') return { light: l, dark: l }

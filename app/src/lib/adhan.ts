@@ -2,8 +2,24 @@ import { useEffect } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { dayKey, getTimes, PRAYERS, type Place, type PrayerSettings } from './prayer'
 
-/** The 30-second adhan clip (29.5 s: iOS plays notification sounds of up to 30 s) (public/adhan.wav; the same file is the phone notification sound). */
-const SRC = './adhan.wav'
+/**
+ * The adhan voices: 30-second clips (29.5 s: iOS plays notification sounds of up to 30 s).
+ * public/<file>, and the same file is the phone notification sound (ios/App/App, android res/raw).
+ * Recordings from Wikimedia Commons (free licences; credits on More → Notifications).
+ */
+export type AdhanVoice = 'classic' | 'makkah' | 'fakhri' | 'gentle'
+export const ADHAN_VOICES: { id: AdhanVoice; label: string; hint: string; file: string; credit: string }[] = [
+  { id: 'classic', label: 'Classic', hint: 'Calm and clear', file: 'adhan.wav', credit: '“Beautiful adhan”, Adam-synagda, CC0' },
+  { id: 'makkah', label: 'Makkah', hint: 'Recorded at Masjid al-Haram', file: 'adhan_makkah.wav', credit: '“Adhan, Great Mosque of Mecca, Jan 21, 2013”, CC BY 3.0' },
+  { id: 'fakhri', label: 'Sabah Fakhri', hint: 'Syrian maqam style', file: 'adhan_fakhri.wav', credit: '“Call to prayer” by Sabah Fakhri, public domain' },
+  { id: 'gentle', label: 'Gentle', hint: 'Soft, a single voice', file: 'adhan_gentle.wav', credit: '“Adhan”, Aishatu98, CC0' },
+]
+/** The chosen voice's sound file (read from the saved settings, so the desktop widget follows too). */
+export function adhanFile(voice?: string) {
+  let v = voice
+  if (!v) { try { v = JSON.parse(localStorage.getItem('nk.prefs') || '{}').adhanVoice } catch { /* default */ } }
+  return (ADHAN_VOICES.find((x) => x.id === v) || ADHAN_VOICES[0]).file
+}
 const LENGTH_MS = 29500
 let current: HTMLAudioElement | null = null
 let stopTimer: number | undefined
@@ -14,9 +30,9 @@ function stop() {
   if (current) { current.pause(); current = null }
 }
 
-function play() {
+function play(voice?: string) {
   stop()
-  const a = new Audio(SRC)
+  const a = new Audio(`./${adhanFile(voice)}`)
   a.volume = 1
   current = a
   a.play().catch(() => { current = null })
@@ -33,10 +49,13 @@ function play() {
   }, LENGTH_MS - 2000)
 }
 
-/** More → ▶: listen to the adhan (tap again to stop). */
-export function previewAdhan() {
-  if (current) stop()
-  else if (Date.now() - hushedAt > 600) setTimeout(play, 0) // after this tap, so the tap doesn't silence it
+let previewing: string | undefined
+/** More → ▶: listen to the adhan (tap again to stop; tapping another voice switches to it). */
+export function previewAdhan(voice?: string) {
+  const same = previewing === voice
+  if (current) { stop(); if (same) return }
+  previewing = voice
+  if (Date.now() - hushedAt > 600 || !same) setTimeout(() => play(voice), 0) // after this tap, so the tap doesn't silence it
 }
 
 /**

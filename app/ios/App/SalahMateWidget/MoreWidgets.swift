@@ -197,17 +197,17 @@ let HOPE: [Ayah] = [
     Ayah(ar: nil, en: "So remember Me in the morning and the evening.", ref: "Al-Insan 76:25"),
 ]
 
-/// A new verse every 4 hours, the same for everyone at the same time.
-/// A new verse twice a day, at 6 am and 6 pm local time (30 verses, so none repeats for 15 days).
-private let hopeStep: Double = 12 * 3600
+/// A new verse every 2 hours, on the even hours of local time (12 a day; with 30 verses the
+/// same verse comes back at a different time of day, so each day looks different).
+private let hopeStep: Double = 2 * 3600
 private func hopeSlot(_ d: Date) -> Int {
-    let local = d.timeIntervalSince1970 + Double(TimeZone.current.secondsFromGMT(for: d)) - 6 * 3600
+    let local = d.timeIntervalSince1970 + Double(TimeZone.current.secondsFromGMT(for: d))
     return Int(floor(local / hopeStep))
 }
 /// When the slot after `d` begins.
 private func nextHopeChange(after d: Date) -> Date {
     let offset = Double(TimeZone.current.secondsFromGMT(for: d))
-    let start = (Double(hopeSlot(d) + 1) * hopeStep) + 6 * 3600 - offset
+    let start = (Double(hopeSlot(d) + 1) * hopeStep) - offset
     return Date(timeIntervalSince1970: start)
 }
 func hopeIndex(_ d: Date) -> Int {
@@ -223,7 +223,8 @@ struct HopeProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<HopeEntry>) -> Void) {
         var entries = [entry(Date())]
         var t = Date()
-        for _ in 0..<6 { t = nextHopeChange(after: t); entries.append(entry(t)) }
+        // two days ahead; iOS asks again when they run out (and the app refreshes it on every open)
+        for _ in 0..<24 { t = nextHopeChange(after: t); entries.append(entry(t)) }
         completion(Timeline(entries: entries, policy: .atEnd))
     }
     func entry(_ d: Date) -> HopeEntry { HopeEntry(date: d, ayah: HOPE[hopeIndex(d)]) }

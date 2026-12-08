@@ -7,7 +7,7 @@ import type { AppContent, Profile } from './types'
 
 type Theme = 'system' | 'light' | 'dark'
 /** Overall look: classic (green, the default), black (true black) or golden */
-export type Skin = 'classic' | 'black' | 'golden' | 'glass'
+export type Skin = 'classic' | 'black' | 'golden' | 'glass' | 'dusk'
 export type Accent = 'pastel' | 'mint' | 'pearl' | 'gold' | 'sky' | 'teal' | 'lavender' | 'rose' | 'coral' | 'sand'
 export const ACCENTS: { id: Accent; color: string; label: string }[] = [
   { id: 'pastel', color: '#ffe98f', label: 'Pastel yellow' },
@@ -37,6 +37,8 @@ interface Prefs extends PrayerSettings {
   morningOn: boolean
   /** play the 30-second adhan at each prayer time (on by default) */
   adhanOn: boolean
+  /** which adhan voice plays (see ADHAN_VOICES) */
+  adhanVoice?: string
   /** iPhone: next-prayer countdown in the Dynamic Island and on the lock screen (on by default) */
   liveActivity: boolean
   /** minutes before a prayer the Dynamic Island starts counting down (-1 = always, from the last prayer) */
@@ -119,7 +121,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (skin === 'classic') delete root.dataset.skin; else root.dataset.skin = skin
     const apply = () => {
       // The black theme is always dark; classic and golden follow Light / Dark / System.
-      const dark = skin === 'black' || prefs.theme === 'dark' || (prefs.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+      const dark = skin === 'black' || skin === 'dusk' || prefs.theme === 'dark' || (prefs.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
       root.dataset.theme = dark ? 'dark' : 'light'
       const bg = getComputedStyle(root).getPropertyValue('--bg').trim()
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#0f6b45')

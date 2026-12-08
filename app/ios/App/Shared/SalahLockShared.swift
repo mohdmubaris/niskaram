@@ -1,4 +1,5 @@
 import Foundation
+import UserNotifications
 import FamilyControls
 import ManagedSettings
 
@@ -25,6 +26,27 @@ enum SalahLock {
     static func hasApps() -> Bool {
         guard let s = loadSelection() else { return false }
         return !(s.applicationTokens.isEmpty && s.categoryTokens.isEmpty && s.webDomainTokens.isEmpty)
+    }
+
+    /// Something to lock: the chosen apps, or (with the shield buttons in the build, so the person
+    /// can always open them again) every app until they choose. Salah Lock never sits there doing
+    /// nothing just because the apps weren't picked yet.
+    static func canLock() -> Bool { hasApps() || defaults.bool(forKey: "sl.hasAction") }
+
+    // MARK: the honest second step on the shield ("Did you really pray?")
+
+    static func startConfirm(_ key: String, now: Date = Date()) {
+        defaults.set("\(key)|\(now.timeIntervalSince1970)", forKey: "sl.confirm")
+    }
+
+    static func clearConfirm() { defaults.removeObject(forKey: "sl.confirm") }
+
+    /// True for a minute after the first "I've prayed" tap for this prayer.
+    static func isConfirming(_ key: String, _ now: Date = Date()) -> Bool {
+        guard let v = defaults.string(forKey: "sl.confirm") else { return false }
+        let parts = v.split(separator: "|")
+        guard parts.count == 2, String(parts[0]) == key, let t = Double(parts[1]) else { return false }
+        return now.timeIntervalSince1970 - t < 60
     }
 
     // MARK: settings from the app (mirrors SelfLockConfig in native.ts)
@@ -91,6 +113,18 @@ enum SalahLock {
         var pending = defaults.stringArray(forKey: "la.pending") ?? []
         if !pending.contains("\(day)|\(key)") { pending.append("\(day)|\(key)") }
         defaults.set(pending, forKey: "la.pending")
+        cancelCheck(key: key, day: day)
+    }
+
+    /// The app's "Have you prayed X?" notification and its "Going to pray now" follow-up are
+    /// pointless once X is marked (ids match checkId / followUpId in native.ts; same as PrayerLive).
+    static func cancelCheck(key: String, day: String) {
+        let order = ["fajr", "dhuhr", "asr", "maghrib", "isha"]
+        guard let i = order.firstIndex(of: key), let dom = Int(day.suffix(2)) else { return }
+        let ids = [String(9000 + dom * 10 + i), String(8900 + i)]
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+        center.removeDeliveredNotifications(withIdentifiers: ids)
     }
 
     // MARK: is it locked right now?
@@ -108,14 +142,22 @@ enum SalahLock {
     }
 
     static func lockedPrayer(at now: Date = Date()) -> Window? {
-        guard let c = loadConfig(), hasApps() else { return nil }
+        guard let c = loadConfig(), canLock() else { return nil }
         if emergencyUntil() - now.timeIntervalSince1970 * 1000 > 5000 { return nil }
         return duePrayer(c, at: now)
     }
 
     /// Turn this person's own shield on or off to match the settings (called by the app, the monitor and the shield buttons).
     static func refresh() {
-        guard lockedPrayer() != nil, let s = loadSelection() else { store.clearAllSettings(); return }
+        guard lockedPrayer() != nil else { store.clearAllSettings(); return }
+        guard let s = loadSelection(), hasApps() else {
+            // No apps chosen yet: every app waits (Apple keeps calls and Settings open).
+            store.shield.applications = nil
+            store.shield.webDomains = nil
+            store.shield.applicationCategories = .all()
+            store.shield.webDomainCategories = .all()
+            return
+        }
         store.shield.applications = s.applicationTokens.isEmpty ? nil : s.applicationTokens
         store.shield.applicationCategories = s.categoryTokens.isEmpty ? nil : .specific(s.categoryTokens)
         store.shield.webDomains = s.webDomainTokens.isEmpty ? nil : s.webDomainTokens

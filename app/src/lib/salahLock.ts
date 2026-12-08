@@ -85,7 +85,8 @@ export function lockWindows(place: Place, prefs: PrayerSettings, s: SalahLockSet
   })
 }
 
-const isDone = (log: DayLog, p: Prayer) => !!log[p] && log[p] !== 'missed'
+/** Any answer counts (prayed, jamaah, late, even missed): once answered, it never asks again. */
+const isDone = (log: DayLog, p: Prayer) => !!log[p]
 
 /** The prayer whose lock is on right now (not counting emergency minutes), if any. */
 export function duePrayer(place: Place | null | undefined, prefs: PrayerSettings, s: SalahLockSettings, log: DayLog, now = Date.now()): LockWindow | undefined {
@@ -154,7 +155,8 @@ export async function pushSalahLock(place: Place | null | undefined, prefs: Pray
     .filter((w) => !(log.excused && w.day === today))
     .map((w) => ({ start: w.start, end: w.end, key: `${w.day}:${w.prayer}`, title: `Have you prayed ${name(w.prayer)}?` }))
   await Native.setSelfRules({
-    enabled: s.on && s.apps.length > 0, blocked: s.apps, manualUntil: 0, unlockUntil: emState().until,
+    // none chosen yet: the usual time-stealers lock
+    enabled: s.on, blocked: s.apps.length ? s.apps : SUGGESTED_APPS, manualUntil: 0, unlockUntil: emState().until,
     windows, done, reason: 'Time for salah', body: '',
   }).catch(() => {})
   return selfState(s)

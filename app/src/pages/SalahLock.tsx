@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { App as CapApp } from '@capacitor/app'
+import { Link } from 'react-router-dom'
 import { PRAYER_EMOJI, Star, toast } from '../components/ui'
 import { useApp } from '../lib/app'
 import { useT } from '../lib/i18n'
@@ -39,7 +40,7 @@ function useLockState(s: SalahLockSettings, log: DayLog) {
   const emergency = (st?.emergencyUntil || 0) > now
   let locked: Prayer | undefined
   if (platform === 'ios') locked = (st?.locked || undefined) as Prayer | undefined
-  else if (platform === 'android') locked = due && s.apps.length && !emergency ? due.prayer : undefined
+  else if (platform === 'android') locked = due && !emergency ? due.prayer : undefined
   return { st, setSt, refresh, due, locked, emergency, now }
 }
 
@@ -54,8 +55,9 @@ export function SalahLockPage() {
   const today = dayKey()
   useEffect(() => (user ? store.watchDay(user.uid, today, setLog) : undefined), [user?.uid, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const { st, locked, emergency, now } = useLockState(s, log)
-  const frozen = s.strict && !!locked
-  const guard = (fn: () => void) => () => { if (frozen) toast('Pray first 🤍 Settings can be changed once your apps are open.'); else fn() }
+  // The owner asked that Salah Lock can always be changed, even while apps are locked.
+  const frozen = false
+  const guard = (fn: () => void) => () => fn()
 
   // iPhone: Apple Screen Time for this person's own apps
   const [ios, setIos] = useState<ScreenTimeStatus | null>(null)
@@ -70,6 +72,7 @@ export function SalahLockPage() {
     try {
       const r = await ScreenTime.authorize({ child: false, scope: 'self' })
       setIos(r)
+      if (r.status === 'approved' && !s.on) set({ on: true })
       if (r.status !== 'approved') toast(r.error ? 'Screen Time isn’t available in this version of the app yet.' : 'Screen Time wasn’t allowed. You can try again.')
     } catch { toast('Screen Time isn’t available in this version of the app yet.') } finally { setBusy(false) }
   }
@@ -113,7 +116,9 @@ export function SalahLockPage() {
     set({ apps: next, ...(next.length && !s.on ? { on: true } : {}) })
   })()
 
-  const ready = platform === 'ios' ? iosApproved && iosCount > 0 : platform === 'android' ? androidReady && s.apps.length > 0 : false
+  // Nothing chosen yet still locks: every app on iPhone (when the lock-screen buttons can open them), the usual time-stealers on Android.
+  const wholePhone = platform === 'ios' && iosApproved && !iosCount && !!st?.buttons
+  const ready = platform === 'ios' ? iosApproved && (iosCount > 0 || wholePhone) : platform === 'android' ? androidReady : false
   const togglePrayer = (p: Prayer) => guard(() => {
     const next = s.prayers.includes(p) ? s.prayers.filter((x) => x !== p) : PRAYERS.filter((x) => x === p || s.prayers.includes(x))
     if (next.length) set({ prayers: next })
@@ -155,8 +160,9 @@ export function SalahLockPage() {
           <h3>1 · Choose your apps</h3>
           <button className={`option ${iosApproved ? 'sel' : ''}`} disabled={busy || iosApproved} onClick={allowIos}>{iosApproved ? '✅' : '1️⃣'} Allow Screen Time</button>
           <button className={`option ${iosCount ? 'sel' : ''}`} disabled={busy || !iosApproved} onClick={iosCount ? seeIos : guard(pickIos)}>
-            {iosCount ? '✅' : '2️⃣'} {iosCount ? `Locked apps: ${picked(ios)}` : 'Choose apps to lock'}{iosCount ? <span className="faint" style={{ marginInlineStart: 'auto' }}>See ›</span> : null}
+            {iosCount ? '✅' : '2️⃣'} {iosCount ? `Locked apps: ${picked(ios)}` : wholePhone ? 'Choose apps (now: all apps lock)' : 'Choose apps to lock'}{iosCount ? <span className="faint" style={{ marginInlineStart: 'auto' }}>See ›</span> : null}
           </button>
+          {wholePhone && <p className="faint" style={{ fontSize: 12.5 }}>Until you choose, <b>every app</b> waits for your salah. Calls and Settings always work.</p>}
           <p className="faint" style={{ fontSize: 12.5 }}>Apple shows the app names and icons only on this iPhone. They never leave it, not even to SalahMate.</p>
           {ios && !ios.available && <p className="faint" style={{ fontSize: 12.5 }}>Needs iOS 16 or newer and the App Store or TestFlight version of SalahMate.</p>}
         </div>
@@ -191,7 +197,7 @@ export function SalahLockPage() {
             </div>
           )}
           {!q && <button type="button" className="link-btn" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : 'Show all apps'}</button>}
-          <p className="faint" style={{ fontSize: 12.5 }}>{s.apps.length ? `${s.apps.length} app${s.apps.length === 1 ? '' : 's'} locked at salah` : 'No apps chosen yet'}</p>
+          <p className="faint" style={{ fontSize: 12.5 }}>{s.apps.length ? `${s.apps.length} app${s.apps.length === 1 ? '' : 's'} locked at salah` : 'None chosen yet, so the usual time-stealers lock: Instagram, YouTube, TikTok, Snapchat, Facebook…'}</p>
         </div>
       )}
 
@@ -236,10 +242,6 @@ export function SalahLockPage() {
           <div className="sl-chips">
             {SL_EMERGENCY_PER_DAY.map((n) => <button key={n} type="button" className={`chip-btn ${s.emergencyPerDay === n ? 'on' : ''}`} onClick={guard(() => set({ emergencyPerDay: n }))}>{n}×</button>)}
           </div>
-          <label className="list-item" style={{ cursor: 'pointer' }}><span>💪</span>
-            <div className="grow"><b>Stay strong</b><p className="faint">While apps are locked you can’t switch Salah Lock off or change it. Pray first.</p></div>
-            <input type="checkbox" className="switch" checked={s.strict} onChange={(e) => guard(() => set({ strict: e.target.checked }))()} />
-          </label>
         </div>
       )}
 
@@ -273,7 +275,7 @@ export function SalahLockGuard() {
   const [tick, setTick] = useState(0)
 
   // Re-send the windows whenever the settings, today's log or the prayer times change, and on every return to the app.
-  const doneKey = PRAYERS.filter((p) => log[p] && log[p] !== 'missed').join()
+  const doneKey = PRAYERS.filter((p) => log[p]).join()
   const pushKey = JSON.stringify([s, doneKey, !!log.excused, today, place?.lat, place?.lng, prefs.method, prefs.madhab, tick])
   useEffect(() => {
     if (!slSupported || !user) return
@@ -292,6 +294,7 @@ export function SalahLockGuard() {
     haptic.mark()
     try {
       await store.setStatus(user.uid, today, locked, how, user)
+      setHidden(`${today}:${locked}`) // don't ask again while the phone's lock catches up
       toast(`May Allah accept your ${name} 🤍 Your apps are open`)
     } catch { toast('Couldn’t save. Check your connection and try again.') }
   }
@@ -336,6 +339,33 @@ export function SalahLockGuard() {
         <p className="arabic" style={{ color: '#f4d27a', fontSize: 22, marginTop: 20 }}>إِنَّ الصَّلَاةَ تَنْهَىٰ عَنِ الْفَحْشَاءِ وَالْمُنكَرِ</p>
         <p style={{ fontSize: 12.5, opacity: 0.75 }}>Indeed, prayer keeps one away from immorality and wrongdoing (29:45)</p>
       </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Today: introduces Salah Lock once to everyone who hasn't set it up  */
+/* ------------------------------------------------------------------ */
+const INTRO_KEY = 'nk.salahLock.introSeen'
+export function SalahLockIntro() {
+  const [s] = useSalahLock()
+  const [seen, setSeen] = useState(() => !!localStorage.getItem(INTRO_KEY))
+  if (seen || s.on) return null
+  const hide = () => { localStorage.setItem(INTRO_KEY, '1'); setSeen(true) }
+  return (
+    <div className="card sl-intro">
+      <button className="icon-btn sm sl-intro-x" aria-label="Hide" onClick={hide}>×</button>
+      <span className="sl-intro-new">NEW</span>
+      <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
+        <span className="sl-entry-ic" aria-hidden>🔒</span>
+        <div className="grow">
+          <b>Salah Lock: pray first, scroll later</b>
+          <p className="faint">Lock the apps that steal your time at every adhan. They open again only after you’ve prayed.</p>
+        </div>
+      </div>
+      {slSupported
+        ? <Link to="/salah-lock" className="btn accent small" onClick={hide}>Set it up · 1 minute</Link>
+        : <p className="faint" style={{ fontSize: 12.5 }}>Works in the SalahMate app for iPhone and Android.</p>}
     </div>
   )
 }

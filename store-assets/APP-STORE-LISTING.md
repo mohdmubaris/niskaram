@@ -25,15 +25,23 @@ Everything below goes into App Store Connect → your app → App Store tab. Cha
 | Terms (paste into the EULA box, or leave Apple’s standard EULA) | https://niskaram-78425.web.app/terms.html |
 
 ## Promotional text (170)
-Free forever, no ads. Live prayer times, the adhan, Qibla, and a family that prays together: gentle reminders, kids’ screen-time at salah, and a beautiful prayer calendar.
+NEW: Salah Lock. Pray first, scroll later: distracting apps lock at every adhan until you’ve prayed. Plus prayer times, adhan, Qibla and family. Free, no ads.
 
 ## Description (4000)
 SalahMate is a free, ad-free salah companion for you and your whole family. Made as sadaqah, for the sake of Allah.
 
+NEW: SALAH LOCK · PRAY FIRST, SCROLL LATER
+• Choose the apps that steal your time: social media, videos, games
+• At every adhan they lock, and open again only after you confirm “I’ve prayed”
+• Lock at the adhan, a few minutes before (time for wudu) or a few minutes after
+• Emergency minutes (2, 3 or 5) when you truly need your phone, then it locks again
+• “Stay strong” mode: no switching it off while your apps are locked
+• Works even when SalahMate is closed; your chosen apps never leave your phone
+
 NEVER MISS A PRAYER
 • Accurate prayer times for your city, with the calculation method and Asr madhab you follow
 • A live countdown to the next prayer and a gentle reminder before adhan
-• The adhan at every prayer time, even when the app is closed (switch it off any time)
+• The adhan at every prayer time, even when the app is closed, in the voice you like: Classic, Makkah, Sabah Fakhri or Gentle
 • “Have you prayed?” check-ins after each prayer, answered sincerely: “Does he not know that Allah sees?” (96:14)
 • Home-screen and lock-screen widgets with the next prayer and today’s times
 
@@ -80,11 +88,16 @@ salah,prayer times,qibla,adhan,azan,muslim,islam,namaz,quran,dua,tasbih,ramadan,
 ## What’s New (version 1.0)
 The first release of SalahMate. Bismillah!
 
+## What’s New (next update, after 1.0 is approved)
+• NEW Salah Lock: lock the apps that distract you at every adhan, until you’ve prayed. Emergency minutes included.
+• Choose your adhan voice: Classic, Makkah, Sabah Fakhri or Gentle.
+• The “Ayah of hope” widget now shows a new verse every 2 hours.
+
 ## Screenshots (in this folder)
-Upload in this order (all 7 fit Apple’s limit of 10):
+Upload in this order (all 8 fit Apple’s limit of 10). Salah Lock goes first: it’s the feature people see before anything else.
 - iPhone 6.9" → `ios/iPhone-6.9in-1320x2868/` (Apple scales these for smaller iPhones)
 - iPad 13" → `ios/iPad-13in-2064x2752/`
-1. Never miss a prayer · 2. Whole month at a glance · 3. Pray together as a family · 4. Qibla · 5. “Have you prayed?” · 6. Salah before screens · 7. Duas & adhkar
+0. Salah Lock: pray first, scroll later · 1. Never miss a prayer · 2. Whole month at a glance · 3. Pray together as a family · 4. Qibla · 5. “Have you prayed?” · 6. Salah before screens · 7. Duas & adhkar
 
 App icon: `ios/AppIcon-1024.png` (already inside the app; App Store Connect reads it from the build).
 
