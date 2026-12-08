@@ -24,6 +24,10 @@ on:
         description: Include Screen Time locks (Family Controls distribution is approved; untick only to leave them out)
         type: boolean
         default: true
+      upload:
+        description: "Upload to App Store Connect (untick to only build and check the signed app)"
+        type: boolean
+        default: true
       shieldbuttons:
         description: "Salah Lock buttons on the lock screen (\"I've prayed\" / Emergency). Tick only after Apple approves Family Controls (Distribution) for app.niskaram.shieldaction"
         type: boolean
@@ -41,22 +45,24 @@ env:
   WITH_SCREENTIME: ${{ (inputs.target == 'my-devices' || inputs.screentime) && 'on' || 'off' }}
   WITH_SHIELDBUTTONS: ${{ (inputs.target == 'my-devices' || inputs.shieldbuttons) && 'on' || 'off' }}
   EXPORT_METHOD: ${{ inputs.target == 'my-devices' && 'debugging' || 'app-store-connect' }}
-  EXPORT_DEST: ${{ inputs.target == 'my-devices' && 'export' || 'upload' }}
+  EXPORT_DEST: ${{ (inputs.target == 'my-devices' || !inputs.upload) && 'export' || 'upload' }}
 
 jobs:
   ios-release:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
-      # App Store uploads need the iOS 26 SDK or newer (Xcode 26+); pick the newest Xcode on the runner.
+      # Apple requires the iOS 27 SDK (Xcode 27+) from April 2027 (ITMS-90725); the xcode-27 image has it. Pick the newest Xcode 27+.
       - name: Select newest Xcode
         run: |
-          X=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
-          [ -n "$X" ] || { echo "::error::No Xcode 26+ on this runner"; ls -d /Applications/Xcode*; exit 1; }
+          X=$(ls -d /Applications/Xcode_2[7-9]*.app /Applications/Xcode_3*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          [ -n "$X" ] || { echo "::error::No Xcode 27+ on this runner"; ls -d /Applications/Xcode*; exit 1; }
           sudo xcode-select -s "$X"
           xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version); echo "iOS SDK $SDK"
+          [ "${SDK%%.*}" -ge 27 ] || { echo "::error::iOS SDK $SDK is older than 27 (Apple requires 27+ from April 2027)"; exit 1; }
 
       - name: Load settings and check everything is filled in
         env:
@@ -123,6 +129,33 @@ jobs:
           print("Key written:", len(body), "base64 characters")
           PY
 
+      - name: Revoke leftover build certificates
+        # Each run signs with a fresh, throwaway "Created via API" development certificate.
+        # Apple allows only a few, so revoke the ones earlier runs left behind (never your own or the distribution one).
+        continue-on-error: true
+        run: |
+          python3 -m pip install --quiet --break-system-packages "pyjwt[crypto]" 2>/dev/null || python3 -m pip install --quiet "pyjwt[crypto]"
+          KEYFILE="$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" python3 - <<'PY'
+          import os, time, json, jwt, urllib.request
+          tok = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": int(time.time()), "exp": int(time.time()) + 600, "aud": "appstoreconnect-v1"},
+                           open(os.environ["KEYFILE"]).read(), algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"], "typ": "JWT"})
+          def call(method, url):
+              req = urllib.request.Request(url, method=method, headers={"Authorization": "Bearer " + tok})
+              with urllib.request.urlopen(req) as r:
+                  body = r.read()
+                  return json.loads(body) if body else {}
+          data = call("GET", "https://api.appstoreconnect.apple.com/v1/certificates?limit=200&filter[certificateType]=DEVELOPMENT,IOS_DEVELOPMENT")["data"]
+          for c in data:
+              a = c["attributes"]; print(" ", a.get("certificateType"), "|", a.get("name"), "|", a.get("displayName"))
+          old = [c for c in data if "Created via API" in (str(c["attributes"].get("name")) + str(c["attributes"].get("displayName")))]
+          print(f"{len(data)} development certificates, {len(old)} left by earlier builds")
+          for c in old:
+              try:
+                  call("DELETE", "https://api.appstoreconnect.apple.com/v1/certificates/" + c["id"]); print("revoked", c["id"])
+              except Exception as e:
+                  print("could not revoke", c["id"], e)
+          PY
+
       - name: Archive (automatic signing)
         working-directory: app/ios/App
         run: |
@@ -142,8 +175,7 @@ jobs:
             exit $rc
           fi
 
-      - name: Export (and upload to App Store Connect)
-        working-directory: app/ios/App
+      - name: Write export options
         run: |
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
@@ -157,6 +189,42 @@ jobs:
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           EOF
+
+      - name: Check the signed app keeps the Screen Time permission
+        # Apple rejected build 17 (guideline 2.5.1) saying it used Screen Time without the Family Controls
+        # entitlement. Export a copy locally, list each part's signed entitlements and profile, and stop
+        # before uploading if the permission is missing anywhere it is needed.
+        if: env.WITH_SCREENTIME == 'on'
+        working-directory: app/ios/App
+        run: |
+          sed "s#<string>${EXPORT_DEST}</string>#<string>export</string>#" "$RUNNER_TEMP/ExportOptions.plist" > "$RUNNER_TEMP/CheckOptions.plist" 2>/dev/null || true
+          if [ ! -f "$RUNNER_TEMP/ExportOptions.plist" ]; then echo "::error::ExportOptions.plist missing"; exit 1; fi
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/SalahMate.xcarchive" \
+            -exportPath "$RUNNER_TEMP/check" -exportOptionsPlist "$RUNNER_TEMP/CheckOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" > "$RUNNER_TEMP/check.log" 2>&1 \
+            || { tail -40 "$RUNNER_TEMP/check.log"; exit 1; }
+          IPA=$(ls "$RUNNER_TEMP"/check/*.ipa | head -1); rm -rf "$RUNNER_TEMP/ipa"; mkdir -p "$RUNNER_TEMP/ipa"; unzip -q "$IPA" -d "$RUNNER_TEMP/ipa"
+          bad=0
+          while IFS= read -r b; do
+            name=$(basename "$b"); id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$b/Info.plist")
+            ent=$(codesign -d --entitlements - --xml "$b" 2>/dev/null | plutil -convert json -o - - 2>/dev/null)
+            prof=$(security cms -D -i "$b/embedded.mobileprovision" 2>/dev/null | plutil -extract Entitlements json -o - - 2>/dev/null)
+            pname=$(security cms -D -i "$b/embedded.mobileprovision" 2>/dev/null | plutil -extract Name raw -o - - 2>/dev/null)
+            fc_sig=$(echo "$ent" | python3 -c 'import sys,json; d=json.load(sys.stdin) if sys.stdin.readable() else {}; print(d.get("com.apple.developer.family-controls","-"))' 2>/dev/null || echo "-")
+            fc_prof=$(echo "$prof" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d.get("com.apple.developer.family-controls","-"))' 2>/dev/null || echo "-")
+            uses=$(nm -u "$b/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$b/Info.plist")" 2>/dev/null | grep -c -E "FamilyControls|ManagedSettings|DeviceActivity" || true)
+            echo "$name ($id) | profile: $pname | family-controls signed=$fc_sig profile=$fc_prof | Screen Time symbols=$uses"
+            if [ "$uses" != 0 ] && { [ "$fc_sig" = "-" ] || [ "$fc_prof" = "-" ]; }; then
+              echo "::error title=Screen Time permission missing::$name ($id) uses Screen Time but its signed app or profile has no Family Controls entitlement (signed=$fc_sig, profile=$fc_prof)"; bad=1
+            fi
+          done < <(find "$RUNNER_TEMP/ipa/Payload" -name "*.app" -o -name "*.appex" | sort)
+          [ $bad = 0 ] || exit 1
+
+      - name: Export (and upload to App Store Connect)
+        working-directory: app/ios/App
+        run: |
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/SalahMate.xcarchive" \
             -exportPath "$RUNNER_TEMP/out" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -allowProvisioningUpdates \
