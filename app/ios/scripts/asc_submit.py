@@ -214,7 +214,7 @@ if notes_file and os.path.exists(notes_file):
         old = det["attributes"].get("notes") or ""
         if MARK in old:  # replace our earlier note, keep the rest
             old = old.split("---- earlier notes ----", 1)[1].strip() if "---- earlier notes ----" in old else ""
-        notes = f"{MARK}\n{ours}" + (f"\n\n---- earlier notes ----\n{old}" if old else "")
+        notes = f"{MARK}\n{ours}"  # replace old notes: they described earlier builds
         change("PATCH", f"/v1/appStoreReviewDetails/{det['id']}",
                {"data": {"type": "appStoreReviewDetails", "id": det["id"], "attributes": {"notes": notes[:3990]}}})
         print("Review notes updated")
