@@ -209,6 +209,19 @@ if en and os.environ.get("SCREENSHOTS", "1") == "1":
             time.sleep(10)
         print(f"  {dtype} screenshots processed: {states}")
 
+# 3d. drop screenshots Apple failed to process (they block the submission)
+if en:
+    for st in call("GET", f"/v1/appStoreVersionLocalizations/{en['id']}/appScreenshotSets")["data"]:
+        for x in call("GET", f"/v1/appScreenshotSets/{st['id']}/appScreenshots")["data"]:
+            state = (x["attributes"].get("assetDeliveryState") or {}).get("state")
+            if state != "COMPLETE":
+                print("Screenshot", st["attributes"]["screenshotDisplayType"], x["attributes"].get("fileName"), "state:", state,
+                      (x["attributes"].get("assetDeliveryState") or {}).get("errors"))
+            if state == "FAILED":
+                print("  removing failed screenshot")
+                if not DRY:
+                    call("DELETE", f"/v1/appScreenshots/{x['id']}")
+
 # 4. review notes
 notes_file = os.environ.get("NOTES_FILE", "")
 if notes_file and os.path.exists(notes_file):
