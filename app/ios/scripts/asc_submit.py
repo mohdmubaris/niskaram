@@ -175,6 +175,10 @@ if en and os.environ.get("SCREENSHOTS", "1") == "1":
         if not files:
             continue
         is_ipad = "IPAD" in dtype
+        cur = next((st for st in sets if st["attributes"]["screenshotDisplayType"] == dtype), None)
+        if cur and [x["attributes"].get("fileName") for x in call("GET", f"/v1/appScreenshotSets/{cur['id']}/appScreenshots")["data"]] == files:
+            print(f"  {dtype} already has these screenshots")
+            continue
         # remove old screenshots of this device family so only the new set shows
         for st in sets:
             t = st["attributes"]["screenshotDisplayType"]
