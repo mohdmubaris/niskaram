@@ -125,6 +125,86 @@ if vstate in ("WAITING_FOR_REVIEW", "IN_REVIEW"):
 print(f"Attaching build {build_no}")
 change("PATCH", f"/v1/appStoreVersions/{vid}/relationships/build", {"data": {"type": "builds", "id": build_id}})
 
+# 3b. release automatically once approved (clears any old scheduled date)
+print("Release: automatically after approval (was", v["attributes"].get("releaseType"), v["attributes"].get("earliestReleaseDate"), ")")
+change("PATCH", f"/v1/appStoreVersions/{vid}", {"data": {"type": "appStoreVersions", "id": vid,
+       "attributes": {"releaseType": "AFTER_APPROVAL", "earliestReleaseDate": None}}})
+
+# 3c. English listing text and screenshots from store-assets/
+LISTING = "store-assets/listing"
+locs = call("GET", f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")["data"]
+print("Listing languages:", ", ".join(l["attributes"]["locale"] for l in locs))
+en = next((l for l in locs if l["attributes"]["locale"].startswith("en")), None)
+if en and os.path.isdir(LISTING):
+    attrs = {}
+    for field, fn in (("description", "description.txt"), ("promotionalText", "promotional.txt")):
+        fp = os.path.join(LISTING, fn)
+        if os.path.exists(fp):
+            attrs[field] = open(fp, encoding="utf-8").read().strip()
+    if attrs:
+        print("Updating", en["attributes"]["locale"], "listing:", ", ".join(attrs))
+        change("PATCH", f"/v1/appStoreVersionLocalizations/{en['id']}",
+               {"data": {"type": "appStoreVersionLocalizations", "id": en["id"], "attributes": attrs}})
+
+SHOTS = {"APP_IPHONE_67": "store-assets/ios/iPhone-6.9in-1320x2868", "APP_IPAD_PRO_3GEN_129": "store-assets/ios/iPad-13in-2064x2752"}
+
+
+def upload_shot(set_id, path):
+    import hashlib
+    data = open(path, "rb").read()
+    r = call("POST", "/v1/appScreenshots", {"data": {"type": "appScreenshots",
+             "attributes": {"fileName": os.path.basename(path), "fileSize": len(data)},
+             "relationships": {"appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": set_id}}}}})["data"]
+    for op in r["attributes"]["uploadOperations"]:
+        chunk = data[op["offset"]:op["offset"] + op["length"]]
+        req = urllib.request.Request(op["url"], data=chunk, method=op["method"],
+                                     headers={h["name"]: h["value"] for h in op.get("requestHeaders", [])})
+        urllib.request.urlopen(req).read()
+    call("PATCH", f"/v1/appScreenshots/{r['id']}", {"data": {"type": "appScreenshots", "id": r["id"],
+         "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
+    return r["id"]
+
+
+if en and os.environ.get("SCREENSHOTS", "1") == "1":
+    sets = call("GET", f"/v1/appStoreVersionLocalizations/{en['id']}/appScreenshotSets")["data"]
+    for st in sets:
+        shots = call("GET", f"/v1/appScreenshotSets/{st['id']}/appScreenshots")["data"]
+        print("Screenshot set", st["attributes"]["screenshotDisplayType"], ":", ", ".join(x["attributes"].get("fileName") or "?" for x in shots))
+    for dtype, folder in SHOTS.items():
+        files = sorted(f for f in os.listdir(folder) if f.endswith(".png")) if os.path.isdir(folder) else []
+        if not files:
+            continue
+        is_ipad = "IPAD" in dtype
+        # remove old screenshots of this device family so only the new set shows
+        for st in sets:
+            t = st["attributes"]["screenshotDisplayType"]
+            if ("IPAD" in t) == is_ipad and t.startswith("APP_"):
+                for x in call("GET", f"/v1/appScreenshotSets/{st['id']}/appScreenshots")["data"]:
+                    print("  remove", t, x["attributes"].get("fileName"))
+                    if not DRY:
+                        call("DELETE", f"/v1/appScreenshots/{x['id']}")
+        target = next((st for st in sets if st["attributes"]["screenshotDisplayType"] == dtype), None)
+        if DRY:
+            print(f"  (dry run) upload {len(files)} to {dtype}: {', '.join(files)}")
+            continue
+        if not target:
+            target = call("POST", "/v1/appScreenshotSets", {"data": {"type": "appScreenshotSets",
+                          "attributes": {"screenshotDisplayType": dtype},
+                          "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": en["id"]}}}}})["data"]
+        ids = [upload_shot(target["id"], os.path.join(folder, f)) for f in files]
+        call("PATCH", f"/v1/appScreenshotSets/{target['id']}/relationships/appScreenshots",
+             {"data": [{"type": "appScreenshots", "id": i} for i in ids]})
+        print(f"  uploaded {len(ids)} to {dtype}")
+        for _ in range(30):
+            states = [x["attributes"].get("assetDeliveryState", {}).get("state") for x in
+                      call("GET", f"/v1/appScreenshotSets/{target['id']}/appScreenshots")["data"]]
+            if all(st == "COMPLETE" for st in states):
+                break
+            if any(st == "FAILED" for st in states):
+                raise SystemExit(f"::error::Apple could not process a {dtype} screenshot: {states}")
+            time.sleep(10)
+        print(f"  {dtype} screenshots processed: {states}")
+
 # 4. review notes
 notes_file = os.environ.get("NOTES_FILE", "")
 if notes_file and os.path.exists(notes_file):

@@ -6,12 +6,28 @@ Build {BUILD} is signed with the Family Controls (Distribution) entitlement, com
 - app.niskaram.shield (ShieldConfiguration extension)
 We checked the signed binaries and their App Store provisioning profiles before uploading. The widget extension does not use Screen Time.
 
+IMPORTANT: THIS APP LOCKS APPS. When the user turns on Salah Lock, the apps they choose are locked at each prayer time until they confirm they have prayed. This is stated in the description, the promotional text and the first screenshots.
+
 How SalahMate uses Screen Time:
-1. Salah Lock (More > Salah Lock): the user chooses apps on their own iPhone (individual authorization, Apple's FamilyActivityPicker). At each prayer time those apps are shielded until the user confirms they have prayed, or uses a few emergency minutes. The user can change or switch it off at any time. App choices never leave the device.
+1. Salah Lock (More > Salah Lock): the user chooses apps on their own iPhone (individual authorization, Apple's FamilyActivityPicker). At each prayer time those apps are shielded until the user taps "I've prayed", or uses 2, 3 or 5 emergency minutes (3 a day). The user can change it or switch it off at any time. App choices never leave the device. Nothing is locked until the user turns Salah Lock on and grants Screen Time access; until they pick specific apps, all apps lock at prayer time (calls and Settings stay available). If the user never confirms, the lock ends at the next prayer (Isha: midnight).
 2. Family salah time (Family tab): a parent can turn on prayer-time locks for a child's iPhone after the child's device grants Family Controls (child authorization).
+To test: More > Salah Lock > Allow Screen Time > Choose apps to lock > pick the prayers; the shield appears over those apps at the next chosen prayer time.
+
+All permissions and capabilities used (each asked only when the feature is used):
+- Screen Time / Family Controls: Salah Lock and family prayer-time locks (above).
+- Location (when in use): prayer times and Qibla direction. A city can be typed instead. Not tracked in the background.
+- Motion / compass: Qibla compass.
+- Notifications and push (remote-notification background mode): prayer and adhan reminders, "Have you prayed?" check-ins, family reminders.
+- Microphone: only to record an optional voice note to a family member.
+- Camera and Photos: only to set a profile picture.
+- Sign in with Apple, Google or email.
+- Live Activities / Dynamic Island and widgets: next-prayer countdown. App Group group.app.niskaram shares prayer times and lock settings with the widget and extensions.
+No ads, no tracking, no in-app purchases. Account deletion: More > Delete my account.
 
 What's new in this build:
-- Fixes for the prayer check-in pop-up and reminder notifications
+- Fixes for the prayer check-in pop-up and the "I'll pray now" button
 - Salah Lock: clearer lock screen, settings editable at any time
 - A choice of adhan voices
 - A new "Dusk" appearance (More > Appearance)
+
+Sign-in: no demo account needed; please create an account with any email or Sign in with Apple. Support: info@101dxb.com
