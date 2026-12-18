@@ -1,4 +1,8 @@
-Thank you for the review. About guideline 2.5.1 (Screen Time APIs without the Family Controls entitlement):
+Thank you for the review.
+
+Guideline 2.3.10: we removed every Android reference (and other platforms) from the description. The App Store listing now only describes the iPhone and iPad app.
+
+About guideline 2.5.1 (Screen Time APIs without the Family Controls entitlement):
 
 Build {BUILD} is signed with the Family Controls (Distribution) entitlement, com.apple.developer.family-controls, in every part that uses Screen Time:
 - app.niskaram (the app: FamilyControls authorization and the app picker)
@@ -22,7 +26,7 @@ All permissions and capabilities used (each asked only when the feature is used)
 - Camera and Photos: only to set a profile picture.
 - Sign in with Apple, Google or email.
 - Live Activities / Dynamic Island and widgets: next-prayer countdown. App Group group.app.niskaram shares prayer times and lock settings with the widget and extensions.
-No ads, no tracking, no in-app purchases. Account deletion: More > Delete my account.
+Backend and services: Firebase (Google) for sign-in (Firebase Authentication with email, Google and Sign in with Apple), Cloud Firestore for accounts, prayer logs and family groups, Cloud Functions for family reminders, and Firebase Cloud Messaging with Apple Push Notification service for notifications. Prayer times are calculated on the device; no advertising or third-party analytics SDKs, no ads, no tracking, no in-app purchases. Account deletion: More > Delete my account.
 
 What's new in this build:
 - Fixes for the prayer check-in pop-up and the "I'll pray now" button
