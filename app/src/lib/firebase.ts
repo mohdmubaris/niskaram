@@ -1,7 +1,7 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 import { Capacitor } from '@capacitor/core'
 import { browserLocalPersistence, getAuth, indexedDBLocalPersistence, initializeAuth, type Auth } from 'firebase/auth'
-import { getFirestore, type Firestore } from 'firebase/firestore'
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, persistentSingleTabManager, type Firestore } from 'firebase/firestore'
 
 const env = import.meta.env
 const config = {
@@ -27,5 +27,13 @@ if (cloudEnabled) {
   auth = Capacitor.isNativePlatform()
     ? initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] })
     : getAuth(app)
-  fdb = getFirestore(app)
+  // Keep a copy of the account's data on the phone, so the app opens and works offline
+  // (prayer log, family, settings) and saves made offline are sent once it's back online.
+  try {
+    fdb = initializeFirestore(app, {
+      localCache: persistentLocalCache({ tabManager: Capacitor.isNativePlatform() ? persistentSingleTabManager(undefined) : persistentMultipleTabManager() }),
+    })
+  } catch {
+    fdb = getFirestore(app)
+  }
 }

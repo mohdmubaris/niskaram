@@ -17,16 +17,21 @@ private struct Phase {
     let name: String
     let at: Date
     let from: Date
+    /// when this prayer's own time ends (Fajr: sunrise): the "now" timer counts down to it and stops there
+    let ends: Date
 
     init(_ s: PrayerActivityAttributes.ContentState, stale: Bool) {
         if s.mode == "next" && !stale { isNow = false; key = s.key; name = s.name; at = s.at; from = s.prevAt }
         else if s.mode == "next" { isNow = true; key = s.key; name = s.name; at = s.at; from = s.at }
         else if !stale { isNow = true; key = s.key; name = s.name; at = s.at; from = s.at }
         else { isNow = false; key = ""; name = s.nextName; at = s.nextAt; from = s.at }
+        ends = isNow ? max(at.addingTimeInterval(60), s.endsAt ?? PrayerLive.endOf(key: key, at: at)) : at
     }
     var icon: String { emoji[key] ?? "🕌" }
     var range: ClosedRange<Date> { min(from, at.addingTimeInterval(-60))...at }
-    var sinceRange: ClosedRange<Date> { at...at.addingTimeInterval(6 * 3600) }
+    /// from the adhan to the end of the prayer's time (never past it)
+    var nowRange: ClosedRange<Date> { at...ends }
+    var endLabel: String { key == "fajr" ? "until sunrise" : "left to pray" }
 }
 
 private struct Countdown: View {
@@ -34,7 +39,7 @@ private struct Countdown: View {
     var size: CGFloat = 15
     var body: some View {
         if ph.isNow {
-            Text(timerInterval: ph.sinceRange, countsDown: false).font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit().foregroundColor(glow)
+            Text(timerInterval: ph.nowRange, countsDown: true).font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit().foregroundColor(glow)
         } else {
             Text(timerInterval: ph.range, countsDown: true).font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit().foregroundColor(.white)
         }
@@ -112,12 +117,16 @@ private struct LockCard: View {
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 2) {
                     Countdown(ph: ph, size: 22).multilineTextAlignment(.trailing).frame(maxWidth: 96, alignment: .trailing)
-                    Text(ph.isNow ? "since adhan" : "left").font(.system(size: 10, weight: .semibold)).foregroundColor(.white.opacity(0.6))
+                    Text(ph.isNow ? ph.endLabel : "left").font(.system(size: 10, weight: .semibold)).foregroundColor(.white.opacity(0.6))
                 }
             }
             if !ph.isNow {
                 // Fills by itself from the last prayer to the next one, like the sky brightening.
                 ProgressView(timerInterval: ph.range, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+                    .tint(glow)
+            } else {
+                // Empties as the prayer's time runs out (Fajr: at sunrise).
+                ProgressView(timerInterval: ph.nowRange, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
                     .tint(glow)
             }
             HStack(spacing: 10) {

@@ -71,16 +71,17 @@ export interface LockWindow { prayer: Prayer; start: number; end: number; day: s
 
 /**
  * One window per chosen prayer: from the adhan (± offset) to the next prayer (± offset).
- * Isha ends at midnight, so the night is never locked.
+ * Fajr ends at sunrise (its time is over then). Isha ends at midnight, so the night is never locked.
  */
 export function lockWindows(place: Place, prefs: PrayerSettings, s: SalahLockSettings, date = new Date()): LockWindow[] {
-  const t = getTimes(place, prefs, date).times
+  const day = getTimes(place, prefs, date)
+  const t = day.times
   const midnight = new Date(date); midnight.setHours(23, 59, 0, 0)
   const off = s.offset * 60000
   return PRAYERS.flatMap((p, i) => {
     if (!s.prayers.includes(p)) return []
     const start = t[p].getTime() + off
-    const end = Math.min(i < 4 ? t[PRAYERS[i + 1]].getTime() + off : midnight.getTime(), midnight.getTime())
+    const end = Math.min(p === 'fajr' ? day.sunrise.getTime() : i < 4 ? t[PRAYERS[i + 1]].getTime() + off : midnight.getTime(), midnight.getTime())
     return end - start >= 15 * 60000 ? [{ prayer: p, start, end, day: dayKey(date) }] : []
   })
 }

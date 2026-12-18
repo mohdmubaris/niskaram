@@ -93,9 +93,20 @@ function seedSampleFamily(fid: string, ownerUid: string) {
 /* Public API                                                          */
 /* ------------------------------------------------------------------ */
 const SIGNED_IN = 'nk.signedIn'
+/** The last profile seen on this phone: the app opens straight into it (also offline). */
+const PROFILE_CACHE = 'nk.profile'
 /** True when this phone was signed in last time (so the app keeps its splash instead of the sign-in page). */
 export function wasSignedIn() {
   try { return !!localStorage.getItem(SIGNED_IN) || !!demoSession() } catch { return false }
+}
+function cachedProfile(): Profile | null {
+  try {
+    const p = JSON.parse(localStorage.getItem(PROFILE_CACHE) || 'null') as Profile | null
+    return p && typeof p.uid === 'string' && localStorage.getItem(SIGNED_IN) ? p : null
+  } catch { return null }
+}
+function forgetSession() {
+  try { localStorage.removeItem(SIGNED_IN); localStorage.removeItem(PROFILE_CACHE) } catch { /* ignore */ }
 }
 
 export const store = {
@@ -105,29 +116,42 @@ export const store = {
   onUser(cb: (p: Profile | null) => void): Unsub {
     if (cloudEnabled && auth && fdb) {
       let unsubProfile: Unsub | null = null
-      let answered = false
-      // Someone who was signed in last time waits longer: the phone's web view can take a few
-      // seconds to restore the session, and the sign-in page must not flash up meanwhile.
-      const failsafe = setTimeout(() => { if (!answered) cb(null) }, wasSignedIn() ? 20000 : 6000)
+      let signOutTimer: ReturnType<typeof setTimeout> | undefined
+      // Signed in last time: open straight into the app with the saved profile (no sign-in
+      // page, no waiting, works offline). Firebase confirms the session in the background.
+      const cached = cachedProfile()
+      if (cached) cb(cached)
+      // Not signed in before: wait a little for Firebase, then show the sign-in page.
+      const failsafe = cached ? undefined : setTimeout(() => cb(null), 6000)
       const unsub = onAuthStateChanged(auth, async (u) => {
-        answered = true
         clearTimeout(failsafe)
+        clearTimeout(signOutTimer)
         unsubProfile?.()
-        if (!u) { localStorage.removeItem(SIGNED_IN); return cb(null) }
+        unsubProfile = null
+        if (!u) {
+          // The phone's web view sometimes reports "no user" for a moment while it restores the
+          // session. Only an explicit sign-out (which clears the flag first) counts at once;
+          // otherwise give it a few seconds before showing the sign-in page.
+          if (!localStorage.getItem(SIGNED_IN)) return cb(null)
+          signOutTimer = setTimeout(() => { if (!auth?.currentUser) { forgetSession(); cb(null) } }, 8000)
+          return
+        }
         localStorage.setItem(SIGNED_IN, '1')
         const ref = doc(fdb!, 'users', u.uid)
         const snap = await getDoc(ref).catch(() => null)
-        if (snap && !snap.exists()) {
+        if (snap && !snap.exists() && !snap.metadata.fromCache) {
           const p: Profile = { uid: u.uid, name: u.displayName || u.email?.split('@')[0] || 'Friend', email: u.email || '', role: 'adult', avatar: randomAvatar(), familyId: null, streak: 0, qada: 0, createdAt: Date.now() }
-          await setDoc(ref, p)
+          await setDoc(ref, p).catch(() => {})
         }
         unsubProfile = onSnapshot(ref, (s) => {
           // An empty answer from the offline cache isn't "signed out": wait for the server.
           if (!s.exists() && s.metadata.fromCache) return
-          cb(s.exists() ? (s.data() as Profile) : null)
-        })
+          const p = s.exists() ? (s.data() as Profile) : null
+          try { if (p) localStorage.setItem(PROFILE_CACHE, JSON.stringify(p)); else localStorage.removeItem(PROFILE_CACHE) } catch { /* ignore */ }
+          cb(p)
+        }, () => { /* offline or no access: keep what's on screen */ })
       })
-      return () => { clearTimeout(failsafe); unsub(); unsubProfile?.() }
+      return () => { clearTimeout(failsafe); clearTimeout(signOutTimer); unsub(); unsubProfile?.() }
     }
     return watchLocal(() => {
       const uid = demoSession()
@@ -210,7 +234,8 @@ export const store = {
     const live = await getDocs(query(collection(fdb, 'liveActivities'), where('uid', '==', me.uid))).catch(() => null)
     await Promise.all((live?.docs || []).map((d) => deleteDoc(d.ref).catch(() => {})))
     await deleteDoc(doc(fdb, 'users', me.uid))
-    await deleteUser(u)
+    forgetSession()
+    try { await deleteUser(u) } catch (e) { localStorage.setItem(SIGNED_IN, '1'); throw e }
   },
 
   async resetPassword(email: string) {
@@ -219,6 +244,7 @@ export const store = {
   },
 
   async signOut() {
+    forgetSession()
     if (cloudEnabled && auth) return fbSignOut(auth)
     localStorage.removeItem('nk.demo.session'); sessionStorage.removeItem('nk.demo.session'); emit()
   },

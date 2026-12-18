@@ -62,7 +62,8 @@ function Shell() {
   const [splashGone, setSplashGone] = useState(false)
   const [forceGo, setForceGo] = useState(false)
   useEffect(() => {
-    const a = setTimeout(() => setMinSplash(false), 2200)
+    // Returning users go straight in (a short bismillah); first-timers see the full splash.
+    const a = setTimeout(() => setMinSplash(false), wasSignedIn() ? 900 : 2200)
     const b = setTimeout(() => setForceGo(true), wasSignedIn() ? 22000 : 7000) // never stay on the splash forever
     return () => { clearTimeout(a); clearTimeout(b) }
   }, [])

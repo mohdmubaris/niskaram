@@ -22,6 +22,9 @@ struct PrayerActivityAttributes: ActivityAttributes {
         var names: [String]
         var dots: [Bool]
         var city: String
+        /// When this prayer's own time ends (Fajr: sunrise; others: the next prayer). Older states
+        /// and the server's "push to start" leave it out; the widget then works it out from the saved times.
+        var endsAt: Date? = nil
     }
     var startedAt: Date
 }
@@ -35,7 +38,7 @@ enum PrayerLive {
     static let nowWindow: TimeInterval = 45 * 60
 
     private struct P: Codable { let key: String; let name: String; let at: Double; let done: Bool? }
-    private struct D: Codable { let times: [P] }
+    private struct D: Codable { let times: [P]; let sunrise: Double? }
     private struct Data_: Codable {
         let city: String?; let times: [P]?; let days: [D]?; let live: Bool?
         /// minutes before a prayer the island starts (−1 = always); which prayers get it
@@ -50,6 +53,29 @@ enum PrayerLive {
     }
 
     static func liveEnabled() -> Bool { load()?.live ?? false }
+
+    /// When the prayer that started at `at` ends: Fajr at sunrise, Isha after 4 hours (or at
+    /// midnight, whichever is first), the others when the next prayer starts. Read from the
+    /// 7 days of times the app saved, so it also works for a Live Activity the server started.
+    static func endOf(key: String, at: Date) -> Date {
+        let cal = Calendar.current
+        let d = load()
+        var slots: [Date] = []
+        for day in d?.days ?? [] {
+            let ts = day.times.map { Date(timeIntervalSince1970: $0.at / 1000) }
+            if key == "fajr", let sr = day.sunrise, let f = ts.first, cal.isDate(f, inSameDayAs: at) {
+                return Date(timeIntervalSince1970: sr / 1000)
+            }
+            slots += ts
+        }
+        if key == "isha" {
+            let midnight = cal.startOfDay(for: at.addingTimeInterval(86400))
+            return min(at.addingTimeInterval(4 * 3600), max(midnight, at.addingTimeInterval(3600)))
+        }
+        if let n = slots.sorted().first(where: { $0 > at.addingTimeInterval(60) }) { return n }
+        // no saved data: Fajr lasts about 80 minutes, the others until the island's window ends
+        return at.addingTimeInterval(key == "fajr" ? 80 * 60 : nowWindow)
+    }
 
     /// Where to report Live Activity push tokens (so the server can start / end the island).
     static func server() -> (url: URL, id: String, key: String)? {
@@ -127,9 +153,12 @@ enum PrayerLive {
             let p = slots[pi]
             if chosen.contains(p.p.key), cal.isDate(p.at, inSameDayAs: now), now.timeIntervalSince(p.at) < nowWindow, !isDone(p.p.key) {
                 let n = after(pi)
-                let s = PrayerActivityAttributes.ContentState(mode: "now", key: p.p.key, name: p.p.name, at: p.at, prevAt: p.at,
-                                                              nextName: n.p.name, nextAt: n.at, day: today, names: names, dots: dots, city: city)
-                return (s, min(p.at.addingTimeInterval(nowWindow), n.at > p.at ? n.at : p.at.addingTimeInterval(nowWindow)))
+                let ends = endOf(key: p.p.key, at: p.at)
+                if now < ends {
+                    let s = PrayerActivityAttributes.ContentState(mode: "now", key: p.p.key, name: p.p.name, at: p.at, prevAt: p.at,
+                                                                  nextName: n.p.name, nextAt: n.at, day: today, names: names, dots: dots, city: city, endsAt: ends)
+                    return (s, min(p.at.addingTimeInterval(nowWindow), ends))
+                }
             }
         }
         // 2. Counting down to the next chosen prayer, only inside the chosen window (e.g. 10 minutes before)
@@ -144,7 +173,8 @@ enum PrayerLive {
         }
         let n = after(ni)
         let s = PrayerActivityAttributes.ContentState(mode: "next", key: next.p.key, name: next.p.name, at: next.at, prevAt: from,
-                                                      nextName: n.p.name, nextAt: n.at, day: dayKey(next.at), names: names, dots: dots, city: city)
+                                                      nextName: n.p.name, nextAt: n.at, day: dayKey(next.at), names: names, dots: dots, city: city,
+                                                      endsAt: endOf(key: next.p.key, at: next.at))
         return (s, next.at)
     }
 }

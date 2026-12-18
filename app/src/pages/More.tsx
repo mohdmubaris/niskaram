@@ -97,14 +97,15 @@ export function More() {
         </div>
       </div>
 
-      <div className="card hero" style={{ padding: 20 }}>
+      {/* No donation links in the iPhone app: Apple only allows them for registered non-profits (guideline 3.2.1). */}
+      {platform !== 'ios' && <div className="card hero" style={{ padding: 20 }}>
         <div className="row"><Icon.heart /><h2 style={{ color: '#fff' }}>{t('donate')}</h2></div>
         <p style={{ marginTop: 8, opacity: 0.92, fontSize: 14 }}>{t('donateBody')}</p>
         {content.donationNote && <p style={{ marginTop: 6, opacity: 0.92, fontSize: 13, fontWeight: 600 }}>{content.donationNote}</p>}
         {content.donationUrl && /^https:\/\//i.test(content.donationUrl)
           ? <a className="btn accent" style={{ marginTop: 14, textDecoration: 'none' }} href={content.donationUrl} target="_blank" rel="noreferrer">🤲 {content.donationLabel || 'Donate'}</a>
           : <p className="chip glass" style={{ marginTop: 12 }}>{t('donateSoon')}</p>}
-      </div>
+      </div>}
 
       <div className="card share-card">
         <div className="row"><span className="share-emoji">💚</span><h3 className="grow">{t('shareTitle')}</h3></div>

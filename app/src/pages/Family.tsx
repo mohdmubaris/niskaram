@@ -652,7 +652,8 @@ function prayerWindows(place: Parameters<typeof getTimes>[0], prefs: Parameters<
     const t = getTimes(place, prefs, date)
     const nextFajr = getTimes(place, prefs, tomorrow).times.fajr
     PRAYERS.forEach((p, i) => {
-      const end = i < 4 ? t.times[PRAYERS[i + 1]] : nextFajr
+      // Fajr's time is over at sunrise
+      const end = p === 'fajr' ? t.sunrise : i < 4 ? t.times[PRAYERS[i + 1]] : nextFajr
       out.push({ start: t.times[p].getTime() + graceMin * 60000, end: end.getTime(), key: `${dayKey(date)}:${p}`, prayer: p })
     })
   }
