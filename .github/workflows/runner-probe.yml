@@ -9,4 +9,7 @@ jobs:
         os: [macos-26, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - run: ls -d /Applications/Xcode*; sw_vers; for x in /Applications/Xcode_2[6-9]*.app; do echo "$x: $(DEVELOPER_DIR=$x/Contents/Developer xcrun --sdk iphoneos --show-sdk-version 2>/dev/null)"; done
+      - run: |
+          ls -d /Applications/Xcode*
+          sw_vers
+          for x in /Applications/Xcode_2[6-9]*.app; do echo "SDK $x = $(DEVELOPER_DIR=$x/Contents/Developer xcrun --sdk iphoneos --show-sdk-version 2>/dev/null)"; done
