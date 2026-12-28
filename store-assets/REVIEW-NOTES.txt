@@ -1,6 +1,7 @@
 Thank you for the review. Changes for this resubmission (build {BUILD}):
-- Guideline 2.3.10: the description no longer mentions Android or any other platform. The iPhone app shows no Android references or other-platform links.
-- Guideline 2.5.1: the app and both Screen Time extensions are signed with the Family Controls (Distribution) entitlement, com.apple.developer.family-controls: app.niskaram (app: authorization + FamilyActivityPicker), app.niskaram.monitor (DeviceActivityMonitor), app.niskaram.shield (ShieldConfiguration). Verified in the signed binaries and App Store profiles before upload. The widget extension does not use Screen Time.
+- Guideline 5.1.1(v), account deletion: More tab > Account (right under the profile) > "Delete account". A sheet explains what is removed, asks for the password (or Sign in with Apple/Google again) and then permanently deletes the account and all its data in the app: profile, prayer history, family membership, devices and the sign-in itself. A screen recording of the full flow on a physical iPhone is attached to our reply in App Store Connect.
+- Guideline 4 (iPad): fixed text overlapping on iPad Air 11-inch. The floating "Duas" button that covered content is now in the Today header, sign-in and setup screens no longer run off the right edge in landscape, and settings use one column on iPad portrait. Checked in portrait and landscape.
+- Earlier: 2.3.10 (no other platforms mentioned) and 2.5.1 (app, app.niskaram.monitor and app.niskaram.shield signed with the Family Controls (Distribution) entitlement).
 
 SIGN-IN: no demo account needed. Tap "New here? Create an account" with any email and password (no verification), or use Sign in with Apple.
 
@@ -14,7 +15,7 @@ BACKEND AND THIRD-PARTY SERVICES (no ads, no analytics or tracking SDKs, no data
 - Prayer times and Qibla are calculated on the device (open-source "adhan" library); no server needed.
 - Open-Meteo: weather and city search; BigDataCloud: city name from coordinates (only coordinates are sent, no account data).
 - Quran.com API and EveryAyah: Qur'an text and recitation audio.
-Data is shared only with the family the user joins. Account deletion: More > Delete my account (removes all data).
+Data is shared only with the family the user joins.
 
 PERMISSIONS (each asked only when the feature is used):
 - Screen Time / Family Controls: Salah Lock and family prayer-time locks.
@@ -24,7 +25,5 @@ PERMISSIONS (each asked only when the feature is used):
 - Live Activities / widgets: next-prayer countdown on the Lock Screen and Dynamic Island. App Group group.app.niskaram shares prayer times and lock settings with the widget and extensions.
 - Microphone: only to record an optional voice note to a family member.
 - Camera and Photos: only to set a profile picture.
-
-What's new: opens straight into the app and works offline; Fajr ends at sunrise in the Lock Screen countdown and Salah Lock; check-in and "I'll pray now" fixes; adhan voices; new "Dusk" appearance.
 
 Support: info@101dxb.com

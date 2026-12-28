@@ -42,6 +42,9 @@ export function More() {
   const { lang, setLang } = useLang()
   const { user, prefs, setPrefs, place, content } = useApp()
   const [locOpen, setLocOpen] = useState(false)
+  const [delOpen, setDelOpen] = useState(false)
+  const [delPw, setDelPw] = useState('')
+  const [deleting, setDeleting] = useState(false)
   const [name, setName] = useState(user?.name || '')
   if (!user) return null
 
@@ -94,6 +97,24 @@ export function More() {
         <div className="row" style={{ marginTop: 14 }}>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('name')} />
           <button className="btn small" disabled={!name.trim() || name === user.name} onClick={async () => { await store.updateProfile(user.uid, { name: name.trim() }); toast('Saved') }}>{t('save')}</button>
+        </div>
+      </div>
+
+      {/* Account: sign out and delete account, easy to find right under the profile (App Store guideline 5.1.1(v)) */}
+      <div className="card" id="account">
+        <h3>Account</h3>
+        <div className="list" style={{ marginTop: 8 }}>
+          <button className="list-item" onClick={() => store.signOut()}>
+            <span aria-hidden>🚪</span><b className="grow">{t('signOut')}</b><span className="flip">›</span>
+          </button>
+          <button className="list-item" onClick={() => { setDelPw(''); setDelOpen(true) }}>
+            <span aria-hidden>🗑️</span>
+            <div className="grow" style={{ textAlign: 'start' }}>
+              <b style={{ color: 'var(--danger, #d14343)' }}>Delete account</b>
+              <p className="faint" style={{ fontSize: 12 }}>Permanently delete your account and all your data</p>
+            </div>
+            <span className="flip">›</span>
+          </button>
         </div>
       </div>
 
@@ -209,23 +230,47 @@ export function More() {
       </div>
       </div>
 
-      <button className="btn danger" onClick={() => store.signOut()}>{t('signOut')}</button>
-      {store.cloud && (
-        <button className="link-btn center" style={{ color: 'var(--danger, #d14343)', alignSelf: 'center' }} onClick={async () => {
-          if (user.role === 'child' && user.familyId) { toast('Please ask your parent first. They can remove you from the family.'); return }
-          if (!confirm('Delete your account? Your salah history, points and profile will be removed for good. This can’t be undone.')) return
-          if (!confirm('Are you sure? Tap OK to delete everything now.')) return
-          try { await store.deleteAccount(user); toast('Your account was deleted. May Allah accept from you 🤍') }
-          catch (e) {
-            const code = (e as { code?: string }).code
-            toast(code === 'auth/requires-recent-login' ? 'For safety, please sign out, sign in again, then delete.' : 'Couldn’t delete right now. Please try again.')
-          }
-        }}>Delete my account</button>
-      )}
       <p className="faint center" style={{ fontSize: 13 }}>
         <a href={`${LEGAL_BASE}privacy.html`} target="_blank" rel="noreferrer">Privacy</a> · <a href={`${LEGAL_BASE}terms.html`} target="_blank" rel="noreferrer">Terms</a> · <a href={`${LEGAL_BASE}support.html`} target="_blank" rel="noreferrer">Help &amp; support</a>
       </p>
       <p className="faint center">{t('about')}<br />v{__APP_VERSION__}{store.cloud ? '' : ' · demo mode'}</p>
+
+      <Sheet open={delOpen} onClose={() => !deleting && setDelOpen(false)}>
+        <h2>Delete your account?</h2>
+        <p className="faint" style={{ marginTop: 8 }}>
+          This permanently deletes your SalahMate account and everything in it: your profile and photo, salah history, points and badges,
+          notifications and devices. {user.familyId ? 'You will also leave your family. ' : ''}This can’t be undone.
+        </p>
+        {(() => {
+          const how = store.signInMethod()
+          if (how === 'password') return (
+            <>
+              <p className="faint" style={{ marginTop: 14, fontSize: 13 }}>To confirm, enter your password.</p>
+              <input className="input" type="password" autoComplete="current-password" placeholder={t('password')} value={delPw}
+                onChange={(e) => setDelPw(e.target.value)} style={{ marginTop: 6 }} />
+            </>
+          )
+          if (how === 'demo') return null
+          return <p className="faint" style={{ marginTop: 14, fontSize: 13 }}>To confirm, you’ll sign in with {how === 'apple' ? 'Apple' : 'Google'} once more.</p>
+        })()}
+        <button className="btn danger" style={{ marginTop: 16, width: '100%' }}
+          disabled={deleting || (store.signInMethod() === 'password' && !delPw)}
+          onClick={async () => {
+            setDeleting(true)
+            try {
+              await store.deleteAccount(user, delPw)
+              setDelOpen(false)
+              toast('Your account and all your data were deleted. May Allah accept from you 🤍')
+            } catch (e) {
+              const code = (e as { code?: string }).code || ''
+              toast(code.includes('wrong-password') || code.includes('invalid-credential') ? 'That password isn’t right. Please try again.'
+                : code.includes('popup-closed') || code.includes('cancel') ? 'Deletion cancelled.'
+                : code.includes('network') ? 'You’re offline. Connect to the internet to delete your account.'
+                : 'Couldn’t delete right now. Please try again.')
+            } finally { setDeleting(false) }
+          }}>{deleting ? 'Deleting…' : 'Delete my account permanently'}</button>
+        <button className="btn ghost" style={{ marginTop: 8, width: '100%' }} disabled={deleting} onClick={() => setDelOpen(false)}>Cancel</button>
+      </Sheet>
 
       <Sheet open={locOpen} onClose={() => setLocOpen(false)}>
         <h2 style={{ marginBottom: 14 }}>{t('location')}</h2>

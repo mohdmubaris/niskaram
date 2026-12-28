@@ -109,7 +109,6 @@ function Shell() {
           <Route path="/signup" element={<Navigate to="/" replace />} />
           <Route path="/welcome" element={<Navigate to="/" replace />} />
         </Routes>
-        <DuasShortcut />
       </main>
       <TabBar />
       <SalahLockGuard />
@@ -128,18 +127,6 @@ function Shell() {
       {!splashGone && <Splash leaving={leaving} />}
       <ToastHost />
     </>
-  )
-}
-
-/** Duas live one tap away from Today via a floating button, keeping the tab bar to five simple items. */
-function DuasShortcut() {
-  const t = useT()
-  const { pathname } = useLocation()
-  if (pathname !== '/') return null
-  return (
-    <NavLink to="/duas" className={({ isActive }) => `duas-fab ${isActive ? 'hide' : ''}`} aria-label={t('duas')}>
-      <Icon.book /><span>{t('duas')}</span>
-    </NavLink>
   )
 }
 

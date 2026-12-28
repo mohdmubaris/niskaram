@@ -4,8 +4,8 @@
  */
 import { Capacitor } from '@capacitor/core'
 import {
-  browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, deleteUser, GoogleAuthProvider,
-  OAuthProvider, onAuthStateChanged, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword,
+  browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, GoogleAuthProvider,
+  OAuthProvider, onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword,
   signInWithCredential, signInWithPopup, signOut as fbSignOut, updateProfile as fbUpdateProfile,
 } from 'firebase/auth'
 import {
@@ -215,14 +215,57 @@ export const store = {
     await signInWithPopup(auth, p)
   },
 
+  /** How this account signs in, so account deletion can ask the right confirmation. */
+  signInMethod(): 'password' | 'google' | 'apple' | 'demo' {
+    if (!cloudEnabled || !auth?.currentUser) return 'demo'
+    const ids = auth.currentUser.providerData.map((p) => p.providerId)
+    return ids.includes('apple.com') ? 'apple' : ids.includes('google.com') ? 'google' : 'password'
+  },
+
+  /** Confirm it's really you (fresh sign-in) right before deleting, so the delete never stops half way. */
+  async confirmIdentity(password?: string) {
+    const u = auth?.currentUser
+    if (!cloudEnabled || !auth || !u) return
+    const how = store.signInMethod()
+    if (how === 'password') {
+      if (!u.email || !password) throw Object.assign(new Error('needs-password'), { code: 'auth/missing-password' })
+      await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, password))
+      return
+    }
+    if (Capacitor.isNativePlatform()) {
+      const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication')
+      if (how === 'google') {
+        const r = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true })
+        if (!r.credential?.idToken) throw Object.assign(new Error('cancelled'), { code: 'auth/popup-closed-by-user' })
+        await reauthenticateWithCredential(u, GoogleAuthProvider.credential(r.credential.idToken, r.credential.accessToken))
+      } else {
+        const r = await FirebaseAuthentication.signInWithApple({ skipNativeAuth: true })
+        if (!r.credential?.idToken) throw Object.assign(new Error('cancelled'), { code: 'auth/popup-closed-by-user' })
+        await reauthenticateWithCredential(u, new OAuthProvider('apple.com').credential({ idToken: r.credential.idToken, rawNonce: r.credential.nonce }))
+      }
+      return
+    }
+    await reauthenticateWithPopup(u, how === 'google' ? new GoogleAuthProvider() : new OAuthProvider('apple.com'))
+  },
+
   /**
    * Delete my account: salah history, device tokens, usage record, profile and the sign-in itself.
-   * Leaves the family first. Firebase may ask to sign in again first (auth/requires-recent-login).
+   * Confirms the user's identity first (password, Apple or Google), then leaves the family and removes everything.
    */
-  async deleteAccount(me: Profile) {
-    if (!(cloudEnabled && fdb && auth?.currentUser)) throw new Error('needs-cloud')
+  async deleteAccount(me: Profile, password?: string) {
+    if (!cloudEnabled) {
+      // Demo mode: everything lives on this device, so remove it here.
+      const accounts = L.get<Record<string, { uid: string; pw: string }>>('accounts', {})
+      for (const k of Object.keys(accounts)) if (accounts[k].uid === me.uid) delete accounts[k]
+      const users = L.get<Record<string, Profile>>('users', {})
+      delete users[me.uid]
+      L.set('accounts', accounts); L.set('users', users)
+      return store.signOut()
+    }
+    if (!(fdb && auth?.currentUser)) throw new Error('needs-cloud')
     const u = auth.currentUser
     if (u.uid !== me.uid) throw new Error('auth/invalid-user-token')
+    await store.confirmIdentity(password)
     if (me.familyId) await store.leaveFamily(me).catch(() => {})
     const [days, tokens] = await Promise.all([
       getDocs(collection(fdb, 'users', me.uid, 'days')),

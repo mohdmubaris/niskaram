@@ -168,13 +168,15 @@ export function Home() {
   return (
     <div className="page stack">
       <div className="row between">
-        <div className="grow">
+        <div className="grow" style={{ minWidth: 0 }}>
           <p className="faint" style={{ fontWeight: 600 }}>{hijriDate(now, lang)}</p>
           <h1 className="greet">{greet}, {user.name.split(' ')[0]} <span className="wave">{user.avatar}</span></h1>
         </div>
         <div className="row" style={{ gap: 8 }}>
           {user.streak ? <div className="chip" title={t('streak')}>🔥 {user.streak}</div> : null}
           <Link to="/qibla" className="qibla-chip" aria-label={t('qibla')} onClick={() => haptic.tick()}><Icon.compass /><span>{t('qibla')}</span></Link>
+          {/* Duas sit in the header (not a floating button), so nothing ever covers the page's text */}
+          <Link to="/duas" className="qibla-chip duas-chip" aria-label={t('duas')} onClick={() => haptic.tick()}><Icon.book /><span>{t('duas')}</span></Link>
           <InboxBell user={user} />
         </div>
       </div>
