@@ -322,33 +322,46 @@ export const store = {
     if (isOffline()) throw Object.assign(new Error('offline'), { code: 'auth/network-request-failed' })
     const u = auth.currentUser
     if (u.uid !== me.uid) throw new Error('auth/invalid-user-token')
-    await store.confirmIdentity(password)
-    // Read everything to remove in one go, then delete it in a few batched writes instead of one
-    // network round trip per document. These wait for the server: the sign-in is removed right after,
-    // so a delete left queued on the phone could never be sent.
     const db = fdb
+    // Start reading what to remove right away, while the person confirms with Apple, Google or
+    // their password, so no time is lost after they confirm.
     const sub = (name: string) => fsGetDocs(collection(db, 'users', me.uid, name)).catch(() => null)
-    const [days, tokens, inbox, live] = await Promise.all([
+    const reads = Promise.all([
       sub('days'), sub('tokens'), sub('inbox'),
       fsGetDocs(query(collection(db, 'liveActivities'), where('uid', '==', me.uid))).catch(() => null),
     ])
+    // Apple and Google only need to be asked again if the last sign-in is more than a few minutes old
+    // (Firebase needs a recent sign-in to remove the account). A password is always checked.
+    const last = Date.parse(u.metadata.lastSignInTime || '') || 0
+    const recent = Date.now() - last < 4 * 60 * 1000
+    if (store.signInMethod() === 'password' || !recent) await store.confirmIdentity(password)
+    const [days, tokens, inbox, live] = await reads
+    // One batched write removes the profile and all its data (instead of one round trip per document).
+    // These wait for the server: the sign-in is removed right after, so a queued delete could never be sent.
     const mine: DocumentReference[] = [...(days?.docs || []), ...(tokens?.docs || []), ...(inbox?.docs || [])].map((d) => d.ref)
+    mine.push(doc(db, 'users', me.uid))
     const commits: Promise<unknown>[] = []
     for (let k = 0; k < mine.length; k += 450) {
       const b = writeBatch(db)
       mine.slice(k, k + 450).forEach((r) => b.delete(r))
       commits.push(b.commit())
     }
-    // Best effort: these may be absent or owned by rules that differ, so they never block deletion.
+    // Best effort, at the same time: these may be absent or owned by rules that differ.
     const extra = [
       me.familyId ? fsUpdateDoc(doc(db, 'families', me.familyId), { members: arrayRemove(me.uid) }) : null,
       fsDeleteDoc(doc(db, 'presence', me.uid)),
       ...(live?.docs || []).map((d) => fsDeleteDoc(d.ref)),
     ].filter(Boolean).map((x) => (x as Promise<unknown>).catch(() => {}))
     await Promise.all([...commits, ...extra])
-    await fsDeleteDoc(doc(db, 'users', me.uid))
     forgetSession()
-    try { await deleteUser(u) } catch (e) { localStorage.setItem(SIGNED_IN, '1'); throw e }
+    try {
+      await deleteUser(u).catch(async (e) => {
+        // Sign-in turned out too old: ask Apple/Google once, then finish.
+        if ((e as { code?: string }).code !== 'auth/requires-recent-login') throw e
+        await store.confirmIdentity(password)
+        await deleteUser(u)
+      })
+    } catch (e) { localStorage.setItem(SIGNED_IN, '1'); throw e }
   },
 
   async resetPassword(email: string) {
