@@ -10,7 +10,7 @@ import {
 } from 'firebase/auth'
 import {
   addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, documentId, getCountFromServer, getDoc, getDocs, limit, onSnapshot,
-  orderBy, query, setDoc, updateDoc, where,
+  orderBy, query, setDoc, updateDoc, where, writeBatch, type DocumentReference,
 } from 'firebase/firestore'
 import { auth, cloudEnabled, fdb } from './firebase'
 import { dayKey, PRAYERS, type Prayer } from './prayer'
@@ -266,17 +266,29 @@ export const store = {
     const u = auth.currentUser
     if (u.uid !== me.uid) throw new Error('auth/invalid-user-token')
     await store.confirmIdentity(password)
-    if (me.familyId) await store.leaveFamily(me).catch(() => {})
-    const [days, tokens] = await Promise.all([
-      getDocs(collection(fdb, 'users', me.uid, 'days')),
-      getDocs(collection(fdb, 'users', me.uid, 'tokens')).catch(() => null),
+    // Read everything to remove in one go, then delete it in a few batched writes instead of one
+    // network round trip per document (that made deletion take a long time on phones).
+    const db = fdb
+    const sub = (name: string) => getDocs(collection(db, 'users', me.uid, name)).catch(() => null)
+    const [days, tokens, inbox, live] = await Promise.all([
+      sub('days'), sub('tokens'), sub('inbox'),
+      getDocs(query(collection(db, 'liveActivities'), where('uid', '==', me.uid))).catch(() => null),
     ])
-    const inbox = await getDocs(collection(fdb, 'users', me.uid, 'inbox')).catch(() => null)
-    await Promise.all([...days.docs, ...(tokens?.docs || []), ...(inbox?.docs || [])].map((d) => deleteDoc(d.ref)))
-    await deleteDoc(doc(fdb, 'presence', me.uid)).catch(() => {})
-    const live = await getDocs(query(collection(fdb, 'liveActivities'), where('uid', '==', me.uid))).catch(() => null)
-    await Promise.all((live?.docs || []).map((d) => deleteDoc(d.ref).catch(() => {})))
-    await deleteDoc(doc(fdb, 'users', me.uid))
+    const mine: DocumentReference[] = [...(days?.docs || []), ...(tokens?.docs || []), ...(inbox?.docs || [])].map((d) => d.ref)
+    const commits: Promise<unknown>[] = []
+    for (let i = 0; i < mine.length; i += 450) {
+      const b = writeBatch(db)
+      mine.slice(i, i + 450).forEach((r) => b.delete(r))
+      commits.push(b.commit())
+    }
+    // Best effort: these may be absent or owned by rules that differ, so they never block deletion.
+    const extra = [
+      me.familyId ? updateDoc(doc(db, 'families', me.familyId), { members: arrayRemove(me.uid) }) : null,
+      deleteDoc(doc(db, 'presence', me.uid)),
+      ...(live?.docs || []).map((d) => deleteDoc(d.ref)),
+    ].filter(Boolean).map((p) => (p as Promise<unknown>).catch(() => {}))
+    await Promise.all([...commits, ...extra])
+    await deleteDoc(doc(db, 'users', me.uid))
     forgetSession()
     try { await deleteUser(u) } catch (e) { localStorage.setItem(SIGNED_IN, '1'); throw e }
   },
