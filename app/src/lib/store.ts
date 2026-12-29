@@ -9,8 +9,11 @@ import {
   signInWithCredential, signInWithPopup, signOut as fbSignOut, updateProfile as fbUpdateProfile,
 } from 'firebase/auth'
 import {
-  addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, documentId, getCountFromServer, getDoc, getDocFromCache, getDocs, limit, onSnapshot,
-  orderBy, query, setDoc, updateDoc, where, writeBatch, type DocumentReference,
+  arrayRemove, arrayUnion, collection, deleteDoc as fsDeleteDoc, doc, documentId, getCountFromServer,
+  getDoc as fsGetDoc, getDocFromCache, getDocs as fsGetDocs, getDocsFromCache, limit, onSnapshot, orderBy, query,
+  deleteField, setDoc as fsSetDoc, updateDoc as fsUpdateDoc, where, writeBatch,
+  type CollectionReference, type DocumentData, type DocumentReference, type DocumentSnapshot, type Query, type QuerySnapshot,
+  type SetOptions, type UpdateData, type WithFieldValue, type PartialWithFieldValue,
 } from 'firebase/firestore'
 import { auth, cloudEnabled, fdb } from './firebase'
 import { dayKey, PRAYERS, type Prayer } from './prayer'
@@ -47,6 +50,54 @@ function streakFrom(h: Record<string, DayLog>) {
 /* ------------------------------------------------------------------ */
 /* Demo (local) backend                                                */
 /* ------------------------------------------------------------------ */
+/*
+ * Offline-first Firestore. The phone keeps a copy of the account's data (see firebase.ts), so:
+ *  - reads use the server when it answers quickly, otherwise the copy on the phone (never "client is offline" errors);
+ *  - saves land in the phone's copy at once and are sent to the account by Firestore when the phone is back online.
+ *    We don't wait for the server to confirm them, so nothing hangs while offline.
+ */
+const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false
+const later = <T>(ms: number, v: T) => new Promise<T>((r) => setTimeout(() => r(v), ms))
+const TIMED_OUT = Symbol('timeout')
+
+function missingSnap<T>(ref: DocumentReference<T>): DocumentSnapshot<T> {
+  return { id: ref.id, ref, exists: () => false, data: () => undefined, get: () => undefined, metadata: { fromCache: true, hasPendingWrites: false, isEqual: () => false } } as unknown as DocumentSnapshot<T>
+}
+async function getDoc<T>(ref: DocumentReference<T>): Promise<DocumentSnapshot<T>> {
+  if (!isOffline()) {
+    try {
+      const r = await Promise.race([fsGetDoc(ref), later(5000, TIMED_OUT)])
+      if (r !== TIMED_OUT) return r
+    } catch { /* fall back to the phone's copy */ }
+  }
+  try { return await getDocFromCache(ref) } catch { return missingSnap(ref) }
+}
+async function getDocs<T>(q: Query<T>): Promise<QuerySnapshot<T>> {
+  if (!isOffline()) {
+    try {
+      const r = await Promise.race([fsGetDocs(q), later(5000, TIMED_OUT)])
+      if (r !== TIMED_OUT) return r
+    } catch { /* fall back to the phone's copy */ }
+  }
+  return getDocsFromCache(q)
+}
+/** Wait for the server briefly (to surface real errors such as "no permission"); offline, don't wait at all. */
+function saved(p: Promise<unknown>): Promise<void> {
+  p.catch((e) => console.warn('save', e))
+  return isOffline() ? Promise.resolve() : Promise.race([p.then(() => undefined), later(3000, undefined)])
+}
+function setDoc<T>(ref: DocumentReference<T>, data: WithFieldValue<T> | PartialWithFieldValue<T>, opts?: SetOptions): Promise<void> {
+  return saved(opts ? fsSetDoc(ref, data as PartialWithFieldValue<T>, opts) : fsSetDoc(ref, data as WithFieldValue<T>))
+}
+function updateDoc<T>(ref: DocumentReference<T>, data: UpdateData<DocumentData>): Promise<void> {
+  return saved(fsUpdateDoc(ref as DocumentReference<DocumentData>, data))
+}
+function deleteDoc<T>(ref: DocumentReference<T>): Promise<void> { return saved(fsDeleteDoc(ref)) }
+function addDoc<T>(col: CollectionReference<T>, data: WithFieldValue<T>): Promise<DocumentReference<T>> {
+  const ref = doc(col)
+  return saved(fsSetDoc(ref, data)).then(() => ref)
+}
+
 const L = {
   get<T>(k: string, d: T): T {
     try { const v = localStorage.getItem('nk.demo.' + k); return v ? (JSON.parse(v) as T) : d } catch { return d }
@@ -138,18 +189,21 @@ export const store = {
         }
         localStorage.setItem(SIGNED_IN, '1')
         const ref = doc(fdb!, 'users', u.uid)
-        const snap = await getDoc(ref).catch(() => null)
-        if (snap && !snap.exists() && !snap.metadata.fromCache) {
-          const p: Profile = { uid: u.uid, name: u.displayName || u.email?.split('@')[0] || 'Friend', email: u.email || '', role: 'adult', avatar: randomAvatar(), familyId: null, streak: 0, qada: 0, createdAt: Date.now() }
-          // Show the new account at once; the profile is saved in the background.
-          setDoc(ref, p).catch(() => {})
-          cb(p)
-        }
+        // Listen straight away (no separate read and no waiting for the server to confirm a new profile),
+        // so a brand-new account (e.g. Sign in with Apple) opens the app in a moment, not 10-15 seconds.
+        let creating = false
         unsubProfile = onSnapshot(ref, (s) => {
-          // An empty answer from the offline cache isn't "signed out": wait for the server.
-          if (!s.exists() && s.metadata.fromCache) return
-          const p = s.exists() ? (s.data() as Profile) : null
-          try { if (p) localStorage.setItem(PROFILE_CACHE, JSON.stringify(p)); else localStorage.removeItem(PROFILE_CACHE) } catch { /* ignore */ }
+          if (!s.exists()) {
+            // An empty answer from the offline cache isn't "no profile": wait for the server.
+            if (s.metadata.fromCache || creating) return
+            creating = true
+            const p: Profile = { uid: u.uid, name: u.displayName || u.email?.split('@')[0] || 'Friend', email: u.email || '', role: 'adult', avatar: randomAvatar(), familyId: null, streak: 0, qada: 0, createdAt: Date.now() }
+            // Saved on the phone first, so this listener fires again at once with the new profile.
+            setDoc(ref, p).catch(() => { creating = false })
+            return
+          }
+          const p = s.data() as Profile
+          try { localStorage.setItem(PROFILE_CACHE, JSON.stringify(p)) } catch { /* ignore */ }
           cb(p)
         }, () => { /* offline or no access: keep what's on screen */ })
       })
@@ -265,32 +319,34 @@ export const store = {
       return store.signOut()
     }
     if (!(fdb && auth?.currentUser)) throw new Error('needs-cloud')
+    if (isOffline()) throw Object.assign(new Error('offline'), { code: 'auth/network-request-failed' })
     const u = auth.currentUser
     if (u.uid !== me.uid) throw new Error('auth/invalid-user-token')
     await store.confirmIdentity(password)
     // Read everything to remove in one go, then delete it in a few batched writes instead of one
-    // network round trip per document (that made deletion take a long time on phones).
+    // network round trip per document. These wait for the server: the sign-in is removed right after,
+    // so a delete left queued on the phone could never be sent.
     const db = fdb
-    const sub = (name: string) => getDocs(collection(db, 'users', me.uid, name)).catch(() => null)
+    const sub = (name: string) => fsGetDocs(collection(db, 'users', me.uid, name)).catch(() => null)
     const [days, tokens, inbox, live] = await Promise.all([
       sub('days'), sub('tokens'), sub('inbox'),
-      getDocs(query(collection(db, 'liveActivities'), where('uid', '==', me.uid))).catch(() => null),
+      fsGetDocs(query(collection(db, 'liveActivities'), where('uid', '==', me.uid))).catch(() => null),
     ])
     const mine: DocumentReference[] = [...(days?.docs || []), ...(tokens?.docs || []), ...(inbox?.docs || [])].map((d) => d.ref)
     const commits: Promise<unknown>[] = []
-    for (let i = 0; i < mine.length; i += 450) {
+    for (let k = 0; k < mine.length; k += 450) {
       const b = writeBatch(db)
-      mine.slice(i, i + 450).forEach((r) => b.delete(r))
+      mine.slice(k, k + 450).forEach((r) => b.delete(r))
       commits.push(b.commit())
     }
     // Best effort: these may be absent or owned by rules that differ, so they never block deletion.
     const extra = [
-      me.familyId ? updateDoc(doc(db, 'families', me.familyId), { members: arrayRemove(me.uid) }) : null,
-      deleteDoc(doc(db, 'presence', me.uid)),
-      ...(live?.docs || []).map((d) => deleteDoc(d.ref)),
-    ].filter(Boolean).map((p) => (p as Promise<unknown>).catch(() => {}))
+      me.familyId ? fsUpdateDoc(doc(db, 'families', me.familyId), { members: arrayRemove(me.uid) }) : null,
+      fsDeleteDoc(doc(db, 'presence', me.uid)),
+      ...(live?.docs || []).map((d) => fsDeleteDoc(d.ref)),
+    ].filter(Boolean).map((x) => (x as Promise<unknown>).catch(() => {}))
     await Promise.all([...commits, ...extra])
-    await deleteDoc(doc(db, 'users', me.uid))
+    await fsDeleteDoc(doc(db, 'users', me.uid))
     forgetSession()
     try { await deleteUser(u) } catch (e) { localStorage.setItem(SIGNED_IN, '1'); throw e }
   },
@@ -316,13 +372,23 @@ export const store = {
   /* ---------------- prayer logs ---------------- */
   watchDay(uid: string, key: string, cb: (d: DayLog) => void): Unsub {
     if (cloudEnabled && fdb) {
-      // Offline, Firestore can take a long time to answer a listener for a day it has never seen,
-      // which left Today loading. Answer straight away from the phone's copy (or an empty day);
-      // the live listener takes over as soon as it has something.
-      const ref = doc(fdb, 'users', uid, 'days', key)
-      let got = false
-      getDocFromCache(ref).then((s) => { if (!got) cb((s.data() as DayLog) || {}) }).catch(() => { if (!got) cb({}) })
-      return onSnapshot(ref, (s) => { got = true; cb((s.data() as DayLog) || {}) }, () => { if (!got) cb({}) })
+      // Show the day at once from the phone (works offline, even before Firestore has answered),
+      // then follow Firestore, which also sends anything saved offline once the phone is online again.
+      const mk = `nk.day.${uid}.${key}`
+      let saved: DayLog | null = null
+      try { saved = JSON.parse(localStorage.getItem(mk) || 'null') as DayLog | null } catch { /* ignore */ }
+      let shown = false
+      const show = (d: DayLog) => { shown = true; cb(d) }
+      if (saved) show(saved)
+      const fallback = setTimeout(() => { if (!shown) show({}) }, isOffline() ? 0 : 1500)
+      const un = onSnapshot(doc(fdb, 'users', uid, 'days', key), (s) => {
+        if (!s.exists() && s.metadata.fromCache && shown) return // nothing cached yet: keep what's on screen
+        clearTimeout(fallback)
+        const d = (s.data() as DayLog) || {}
+        try { localStorage.setItem(mk, JSON.stringify(d)) } catch { /* ignore */ }
+        show(d)
+      }, () => { clearTimeout(fallback); if (!shown) show(saved || {}) })
+      return () => { clearTimeout(fallback); un() }
     }
     return watchLocal(() => cb(L.get<Record<string, DayLog>>('days', {})[`${uid}/${key}`] || {}))
   },
@@ -337,15 +403,14 @@ export const store = {
     let before: DayLog = {}, after: DayLog
     if (cloudEnabled && fdb) {
       const ref = doc(fdb, 'users', uid, 'days', key)
-      // Offline: read the phone's copy and don't wait for the server. The write is kept on the
-      // phone and sent to the account automatically when the internet is back.
-      const read = navigator.onLine ? getDoc(ref).catch(() => getDocFromCache(ref)) : getDocFromCache(ref)
-      const snap = await read.catch(() => null)
-      before = (snap?.data() as DayLog) || {}
+      const snap = await getDoc(ref)
+      before = (snap.data() as DayLog) || {}
       after = apply(before)
-      const write = setDoc(ref, after)
-      if (navigator.onLine) await Promise.race([write, new Promise((r) => setTimeout(r, 2500))])
-      else write.catch(() => {})
+      // Merge only this prayer, so a save made offline never wipes prayers marked on another device.
+      const on = status !== null
+      await setDoc(ref, (prayer === 'fast'
+        ? { fast: on ? status : deleteField() }
+        : { [prayer]: on ? status : deleteField(), at: { [prayer]: on ? Date.now() : deleteField() } }) as PartialWithFieldValue<DayLog>, { merge: true })
     } else {
       const days = L.get<Record<string, DayLog>>('days', {})
       before = days[`${uid}/${key}`] || {}
