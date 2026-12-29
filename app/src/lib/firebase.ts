@@ -32,6 +32,9 @@ if (cloudEnabled) {
   try {
     fdb = initializeFirestore(app, {
       localCache: persistentLocalCache({ tabManager: Capacitor.isNativePlatform() ? persistentSingleTabManager(undefined) : persistentMultipleTabManager() }),
+      // The iPhone app's web view can stall Firestore's streaming connection for 10+ seconds
+      // before it falls back, which slowed sign-in. Use long polling there from the start.
+      ...(Capacitor.getPlatform() === 'ios' ? { experimentalForceLongPolling: true } : {}),
     })
   } catch {
     fdb = getFirestore(app)

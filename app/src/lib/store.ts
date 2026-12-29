@@ -9,7 +9,7 @@ import {
   signInWithCredential, signInWithPopup, signOut as fbSignOut, updateProfile as fbUpdateProfile,
 } from 'firebase/auth'
 import {
-  addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, documentId, getCountFromServer, getDoc, getDocs, limit, onSnapshot,
+  addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, documentId, getCountFromServer, getDoc, getDocFromCache, getDocs, limit, onSnapshot,
   orderBy, query, setDoc, updateDoc, where, writeBatch, type DocumentReference,
 } from 'firebase/firestore'
 import { auth, cloudEnabled, fdb } from './firebase'
@@ -141,7 +141,9 @@ export const store = {
         const snap = await getDoc(ref).catch(() => null)
         if (snap && !snap.exists() && !snap.metadata.fromCache) {
           const p: Profile = { uid: u.uid, name: u.displayName || u.email?.split('@')[0] || 'Friend', email: u.email || '', role: 'adult', avatar: randomAvatar(), familyId: null, streak: 0, qada: 0, createdAt: Date.now() }
-          await setDoc(ref, p).catch(() => {})
+          // Show the new account at once; the profile is saved in the background.
+          setDoc(ref, p).catch(() => {})
+          cb(p)
         }
         unsubProfile = onSnapshot(ref, (s) => {
           // An empty answer from the offline cache isn't "signed out": wait for the server.
@@ -313,7 +315,15 @@ export const store = {
 
   /* ---------------- prayer logs ---------------- */
   watchDay(uid: string, key: string, cb: (d: DayLog) => void): Unsub {
-    if (cloudEnabled && fdb) return onSnapshot(doc(fdb, 'users', uid, 'days', key), (s) => cb((s.data() as DayLog) || {}))
+    if (cloudEnabled && fdb) {
+      // Offline, Firestore can take a long time to answer a listener for a day it has never seen,
+      // which left Today loading. Answer straight away from the phone's copy (or an empty day);
+      // the live listener takes over as soon as it has something.
+      const ref = doc(fdb, 'users', uid, 'days', key)
+      let got = false
+      getDocFromCache(ref).then((s) => { if (!got) cb((s.data() as DayLog) || {}) }).catch(() => { if (!got) cb({}) })
+      return onSnapshot(ref, (s) => { got = true; cb((s.data() as DayLog) || {}) }, () => { if (!got) cb({}) })
+    }
     return watchLocal(() => cb(L.get<Record<string, DayLog>>('days', {})[`${uid}/${key}`] || {}))
   },
 
@@ -327,10 +337,15 @@ export const store = {
     let before: DayLog = {}, after: DayLog
     if (cloudEnabled && fdb) {
       const ref = doc(fdb, 'users', uid, 'days', key)
-      const snap = await getDoc(ref)
-      before = (snap.data() as DayLog) || {}
+      // Offline: read the phone's copy and don't wait for the server. The write is kept on the
+      // phone and sent to the account automatically when the internet is back.
+      const read = navigator.onLine ? getDoc(ref).catch(() => getDocFromCache(ref)) : getDocFromCache(ref)
+      const snap = await read.catch(() => null)
+      before = (snap?.data() as DayLog) || {}
       after = apply(before)
-      await setDoc(ref, after)
+      const write = setDoc(ref, after)
+      if (navigator.onLine) await Promise.race([write, new Promise((r) => setTimeout(r, 2500))])
+      else write.catch(() => {})
     } else {
       const days = L.get<Record<string, DayLog>>('days', {})
       before = days[`${uid}/${key}`] || {}
